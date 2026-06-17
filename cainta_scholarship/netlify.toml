@@ -1,0 +1,81 @@
+# netlify.toml — Cainta Scholarship Management System
+# Drop this file in the project root and deploy to Netlify
+
+[build]
+  publish = "."
+
+# Redirect all routes without extensions to their .html files
+# This allows clean URLs like /admin/dashboard → /admin/dashboard.html
+[[redirects]]
+  from = "/admin"
+  to   = "/admin/dashboard.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/dashboard"
+  to   = "/admin/dashboard.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/scholars"
+  to   = "/admin/scholars.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/applications"
+  to   = "/admin/applications.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/disbursements"
+  to   = "/admin/disbursements.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/exams"
+  to   = "/admin/exams.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/renewals"
+  to   = "/admin/renewals.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/reports"
+  to   = "/admin/reports.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/users"
+  to   = "/admin/users.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/accounts"
+  to   = "/admin/accounts.html"
+  status = 200
+
+[[redirects]]
+  from = "/officer"
+  to   = "/officer/applications.html"
+  status = 200
+
+[[redirects]]
+  from = "/cashier"
+  to   = "/cashier/dashboard.html"
+  status = 200
+
+[[redirects]]
+  from = "/student"
+  to   = "/student/login.html"
+  status = 200
+
+# Security headers
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

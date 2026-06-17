@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard | Admin | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div>
+    Cainta Scholarship
+  </a>
+  <div class="topbar-right">
+    <span class="topbar-user" id="topbar-user"></span>
+    <button class="btn-logout" onclick="staffLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+  </div>
+</header>
+
+<!-- SIDEBAR -->
+<nav class="sidebar" id="sidebar"></nav>
+
+<!-- MAIN -->
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text">
+      <h2>Dashboard</h2>
+      <p>Overview of the Cainta Scholarship Program</p>
+    </div>
+    <div class="page-actions">
+      <span id="dash-date" class="text-sm text-muted"></span>
+    </div>
+  </div>
+
+  <!-- STAT CARDS -->
+  <div class="stat-grid" id="stat-grid">
+    <div class="stat-card"><div class="stat-label"><i class="bi bi-people-fill"></i> Loading...</div><div class="stat-value">—</div></div>
+    <div class="stat-card"><div class="stat-label"><i class="bi bi-people-fill"></i> Loading...</div><div class="stat-value">—</div></div>
+    <div class="stat-card"><div class="stat-label"><i class="bi bi-people-fill"></i> Loading...</div><div class="stat-value">—</div></div>
+    <div class="stat-card"><div class="stat-label"><i class="bi bi-people-fill"></i> Loading...</div><div class="stat-value">—</div></div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;margin-bottom:1.25rem">
+    <!-- Recent Applications -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-header-title"><i class="bi bi-file-earmark-text-fill"></i> Recent Applications</span>
+        <a href="applications.html" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)">View All</a>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Applicant</th><th>Barangay</th><th>Status</th><th>Date</th></tr></thead>
+          <tbody id="recent-apps-tbody">
+            <tr><td colspan="4" class="empty-state">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Applications by Status -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-header-title"><i class="bi bi-pie-chart-fill"></i> Applications by Status</span>
+      </div>
+      <div class="card-body" id="status-breakdown"></div>
+    </div>
+  </div>
+
+  <!-- SECOND ROW -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem">
+    <!-- Pending Actions -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-header-title"><i class="bi bi-bell-fill"></i> Pending Actions</span>
+      </div>
+      <div class="card-body" id="pending-actions"></div>
+    </div>
+
+    <!-- Recent Releases -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-header-title"><i class="bi bi-cash-stack"></i> Recent Disbursements</span>
+        <a href="disbursements.html" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)">View All</a>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Scholar</th><th>Amount</th><th>Status</th></tr></thead>
+          <tbody id="recent-disb-tbody">
+            <tr><td colspan="3" class="empty-state">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var user = renderStaffShell('Dashboard');
+document.getElementById('dash-date').textContent = new Date().toLocaleDateString('en-PH', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+async function loadDashboard() {
+  var [scholarsRes, appsRes, disbRes, pendingRes] = await Promise.all([
+    sb.from('scholars').select('*', {count:'exact', head:true}).eq('is_archived', false),
+    sb.from('applications').select('*', {count:'exact', head:true}),
+    sb.from('disbursements').select('amount,status'),
+    sb.from('applications').select('*', {count:'exact', head:true}).eq('status', 'pending'),
+  ]);
+
+  var totalDisbursed = (disbRes.data||[]).filter(d=>d.status==='released').reduce((s,d)=>s+parseFloat(d.amount||0),0);
+  var totalPending = disbRes.data?.filter(d=>d.status==='pending').length || 0;
+
+  document.getElementById('stat-grid').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label"><i class="bi bi-people-fill"></i> Total Scholars</div>
+      <div class="stat-value">${scholarsRes.count || 0}</div>
+      <div class="stat-sub">Active scholar records</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label"><i class="bi bi-file-earmark-text-fill"></i> Total Applications</div>
+      <div class="stat-value">${appsRes.count || 0}</div>
+      <div class="stat-sub">All time</div>
+    </div>
+    <div class="stat-card stat-warning">
+      <div class="stat-label"><i class="bi bi-hourglass-split"></i> Pending Review</div>
+      <div class="stat-value">${pendingRes.count || 0}</div>
+      <div class="stat-sub">Awaiting action</div>
+    </div>
+    <div class="stat-card stat-success">
+      <div class="stat-label"><i class="bi bi-cash-stack"></i> Total Disbursed</div>
+      <div class="stat-value">${fmt(totalDisbursed)}</div>
+      <div class="stat-sub">${totalPending} pending release</div>
+    </div>`;
+
+  // Recent Applications
+  const { data: recentApps } = await sb.from('applications')
+    .select('application_id, status, submitted_at, scholars(first_name, last_name, barangay)')
+    .order('submitted_at', {ascending:false}).limit(6);
+
+  document.getElementById('recent-apps-tbody').innerHTML = (recentApps||[]).length
+    ? recentApps.map(a => `
+      <tr>
+        <td><div class="td-name">${a.scholars?.last_name||'—'}, ${a.scholars?.first_name||''}</div></td>
+        <td class="text-sm">${a.scholars?.barangay||'—'}</td>
+        <td>${statusBadge(a.status)}</td>
+        <td class="text-sm text-muted">${fmtDate(a.submitted_at)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="4" class="empty-state"><i class="bi bi-inbox"></i><br>No applications yet</td></tr>';
+
+  // Status breakdown
+  const { data: allApps } = await sb.from('applications').select('status');
+  var counts = {};
+  (allApps||[]).forEach(a => counts[a.status] = (counts[a.status]||0)+1);
+  var total = Object.values(counts).reduce((s,n)=>s+n,0) || 1;
+  var colors = { pending:'#f59e0b', for_review:'#3b82f6', approved:'#16a34a', rejected:'#dc2626', incomplete:'#8b5cf6' };
+  document.getElementById('status-breakdown').innerHTML = Object.entries(counts).map(([s,c]) => `
+    <div style="margin-bottom:.625rem">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px">
+        <span style="font-weight:600;text-transform:capitalize">${s.replace('_',' ')}</span>
+        <span style="color:var(--gray-500)">${c} (${Math.round(c/total*100)}%)</span>
+      </div>
+      <div style="height:7px;background:var(--gray-100);border-radius:99px;overflow:hidden">
+        <div style="height:100%;width:${c/total*100}%;background:${colors[s]||'#94a3b8'};border-radius:99px;transition:.5s"></div>
+      </div>
+    </div>`).join('') || '<p class="text-sm text-muted">No applications yet.</p>';
+
+  // Pending actions
+  var incomplete = counts['incomplete'] || 0;
+  var review = counts['for_review'] || 0;
+  document.getElementById('pending-actions').innerHTML = `
+    <a href="applications.html?filter=pending" class="d-flex align-center gap-2" style="padding:.75rem;border-radius:var(--radius);background:var(--warning-bg);color:#78350f;text-decoration:none;margin-bottom:.5rem;font-weight:600;font-size:13px">
+      <i class="bi bi-hourglass-split" style="font-size:18px"></i>
+      <div><div>${counts['pending']||0} applications pending review</div><div style="font-weight:400;font-size:12px">Requires officer action</div></div>
+      <i class="bi bi-chevron-right" style="margin-left:auto"></i>
+    </a>
+    <a href="applications.html?filter=for_review" class="d-flex align-center gap-2" style="padding:.75rem;border-radius:var(--radius);background:var(--info-bg);color:var(--info-text);text-decoration:none;margin-bottom:.5rem;font-weight:600;font-size:13px">
+      <i class="bi bi-eye-fill" style="font-size:18px"></i>
+      <div><div>${review} applications for review</div><div style="font-weight:400;font-size:12px">Being reviewed</div></div>
+      <i class="bi bi-chevron-right" style="margin-left:auto"></i>
+    </a>
+    <a href="applications.html?filter=incomplete" class="d-flex align-center gap-2" style="padding:.75rem;border-radius:var(--radius);background:#f3e8ff;color:#6b21a8;text-decoration:none;font-weight:600;font-size:13px">
+      <i class="bi bi-file-earmark-x-fill" style="font-size:18px"></i>
+      <div><div>${incomplete} incomplete applications</div><div style="font-weight:400;font-size:12px">Students need to resubmit</div></div>
+      <i class="bi bi-chevron-right" style="margin-left:auto"></i>
+    </a>`;
+
+  // Recent disbursements
+  const { data: recentDisb } = await sb.from('disbursements')
+    .select('amount, status, scholars(first_name, last_name)')
+    .order('created_at', {ascending:false}).limit(6);
+
+  document.getElementById('recent-disb-tbody').innerHTML = (recentDisb||[]).length
+    ? recentDisb.map(d => `
+      <tr>
+        <td class="td-name">${d.scholars?.last_name||'—'}, ${d.scholars?.first_name||''}</td>
+        <td style="font-weight:700;color:var(--navy)">${fmt(d.amount)}</td>
+        <td>${statusBadge(d.status)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="3" class="empty-state"><i class="bi bi-cash"></i><br>No disbursements</td></tr>';
+}
+
+loadDashboard();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

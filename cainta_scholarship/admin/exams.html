@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exam Scheduling | Admin | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html"><div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div><span class="brand-full">Cainta Scholarship</span><span class="brand-short" style="display:none">Cainta</span>
+  </a>
+  <div class="topbar-right">
+    <span class="topbar-user" id="topbar-user"></span>
+    <button class="btn-logout" onclick="staffLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+  </div>
+</header>
+<nav class="sidebar" id="sidebar"></nav>
+
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text"><h2>Exam Scheduling</h2><p>Create schedules, assign applicants, and record results</p></div>
+    <div class="page-actions">
+      <button class="btn btn-primary btn-sm" onclick="openExamModal()"><i class="bi bi-plus-lg"></i> New Schedule</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-header-title"><i class="bi bi-calendar2-check-fill"></i> Exam Schedules</span></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Date & Time</th><th>Venue</th><th>School Year / Sem</th><th>Slots</th><th>Assigned</th><th>Passed</th><th>Failed</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="exams-tbody"><tr><td colspan="10" class="empty-state">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- ADD/EDIT EXAM MODAL -->
+<div class="modal-overlay" id="exam-modal">
+  <div class="modal-box" style="max-width:580px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-calendar2-check-fill"></i> <span id="exam-modal-title">New Exam Schedule</span></span>
+      <button class="modal-close" onclick="closeModal('exam-modal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="em-id">
+      <div class="form-row mb-3">
+        <div class="form-group"><label class="form-label">Exam Date *</label><input class="form-control" type="date" id="em-date"></div>
+        <div class="form-group"><label class="form-label">Exam Time *</label><input class="form-control" type="time" id="em-time"></div>
+      </div>
+      <div class="form-group mb-3"><label class="form-label">Venue *</label><input class="form-control" id="em-venue" placeholder="e.g. Cainta Municipal Hall, Room 201"></div>
+      <div class="form-row mb-3">
+        <div class="form-group"><label class="form-label">School Year</label><input class="form-control" id="em-sy" value="2025-2026"></div>
+        <div class="form-group"><label class="form-label">Semester</label><select class="form-select" id="em-sem"><option value="1st">1st Semester</option><option value="2nd">2nd Semester</option></select></div>
+      </div>
+      <div class="form-row mb-3">
+        <div class="form-group"><label class="form-label">Max Slots</label><input class="form-control" type="number" id="em-slots" value="50" min="1"></div>
+        <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="em-active"><option value="true">Active</option><option value="false">Closed</option></select></div>
+      </div>
+      <div class="form-group"><label class="form-label">Notes / Instructions</label><textarea class="form-control" id="em-notes" rows="2" placeholder="e.g. Bring valid ID and pen"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('exam-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveExam()"><i class="bi bi-save-fill"></i> Save Schedule</button>
+    </div>
+  </div>
+</div>
+
+<!-- ASSIGN APPLICANTS MODAL -->
+<div class="modal-overlay" id="assign-modal">
+  <div class="modal-box" style="max-width:720px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-person-plus-fill"></i> Assign Applicants to Exam</span>
+      <button class="modal-close" onclick="closeModal('assign-modal')">&times;</button>
+    </div>
+    <div class="modal-body" id="assign-modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('assign-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAssignments()"><i class="bi bi-check-lg"></i> Assign Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS MODAL -->
+<div class="modal-overlay" id="results-modal">
+  <div class="modal-box" style="max-width:720px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-list-check"></i> Exam Applicants & Results</span>
+      <button class="modal-close" onclick="closeModal('results-modal')">&times;</button>
+    </div>
+    <div class="modal-body" id="results-modal-body"></div>
+  </div>
+</div>
+
+<!-- RECORD RESULT MODAL -->
+<div class="modal-overlay" id="record-modal">
+  <div class="modal-box" style="max-width:380px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-pencil-fill"></i> Record Exam Result</span>
+      <button class="modal-close" onclick="closeModal('record-modal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="rec-ea-id">
+      <p class="fw-700 mb-3" id="rec-name" style="font-size:14px"></p>
+      <div class="form-group mb-3">
+        <label class="form-label">Result *</label>
+        <div class="d-flex gap-2">
+          <button type="button" id="btn-passed" class="btn btn-success w-100" onclick="setResult('passed')"><i class="bi bi-check-circle-fill"></i> Passed</button>
+          <button type="button" id="btn-failed" class="btn btn-outline w-100" onclick="setResult('failed')"><i class="bi bi-x-circle"></i> Failed</button>
+        </div>
+        <input type="hidden" id="rec-result" value="passed">
+      </div>
+      <div class="form-group mb-3"><label class="form-label">Score <span class="text-muted text-sm">(optional)</span></label><input class="form-control" type="number" id="rec-score" step="0.01" min="0" max="100" placeholder="e.g. 87.50"></div>
+      <div class="form-group"><label class="form-label">Remarks</label><input class="form-control" id="rec-remarks" placeholder="Optional notes"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('record-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitResult()"><i class="bi bi-save-fill"></i> Save Result</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var user = renderStaffShell('Exam Scheduling');
+var examsData = [];
+var assigningExamId = null;
+
+async function loadExams() {
+  const { data } = await sb.from('exam_schedules')
+    .select('*, exam_applicants(result)')
+    .order('exam_date', { ascending: false });
+  examsData = data || [];
+  renderExams();
+}
+
+function renderExams() {
+  document.getElementById('exams-tbody').innerHTML = examsData.length
+    ? examsData.map((e, i) => {
+        var ea = e.exam_applicants || [];
+        var assigned = ea.length;
+        var passed   = ea.filter(a => a.result === 'passed').length;
+        var failed   = ea.filter(a => a.result === 'failed').length;
+        var dateStr  = new Date(e.exam_date).toLocaleDateString('en-PH', {month:'short',day:'numeric',year:'numeric'});
+        var timeStr  = e.exam_time ? e.exam_time.substring(0,5) : '';
+        return `<tr>
+          <td class="text-sm text-muted">${i+1}</td>
+          <td><div class="fw-700">${dateStr}</div><div class="td-sub">${timeStr}</div></td>
+          <td class="text-sm">${e.venue}</td>
+          <td class="text-sm">${e.school_year||'—'} / ${e.semester||'—'}</td>
+          <td class="text-sm">${e.max_slots}</td>
+          <td><span class="badge badge-review">${assigned}</span></td>
+          <td><span class="badge badge-approved">${passed}</span></td>
+          <td><span class="badge badge-rejected">${failed}</span></td>
+          <td>${statusBadge(e.is_active ? 'active' : 'inactive')}</td>
+          <td>
+            <div class="d-flex gap-2" style="flex-wrap:wrap">
+              <button class="btn btn-outline btn-xs" onclick="openAssignModal(${e.exam_id})"><i class="bi bi-person-plus"></i> Assign</button>
+              <button class="btn btn-success btn-xs" onclick="openResultsModal(${e.exam_id})"><i class="bi bi-list-check"></i> Results</button>
+              <button class="btn btn-outline btn-xs" onclick='editExam(${JSON.stringify(e).replace(/'/g,"&#39;")})'>
+                <i class="bi bi-pencil-fill"></i>
+              </button>
+              ${user.role==='admin' ? `<button class="btn btn-danger btn-xs" onclick="deleteExam(${e.exam_id})"><i class="bi bi-trash-fill"></i></button>` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('')
+    : `<tr><td colspan="10" class="empty-state"><i class="bi bi-calendar-x" style="font-size:36px;display:block;margin-bottom:.5rem"></i>No exam schedules yet.</td></tr>`;
+}
+
+function openExamModal() {
+  document.getElementById('exam-modal-title').textContent = 'New Exam Schedule';
+  document.getElementById('em-id').value = '';
+  document.getElementById('em-date').value = '';
+  document.getElementById('em-time').value = '';
+  document.getElementById('em-venue').value = '';
+  document.getElementById('em-notes').value = '';
+  document.getElementById('em-slots').value = '50';
+  document.getElementById('em-sy').value = '2025-2026';
+  document.getElementById('em-sem').value = '1st';
+  document.getElementById('em-active').value = 'true';
+  openModal('exam-modal');
+}
+
+function editExam(e) {
+  document.getElementById('exam-modal-title').textContent = 'Edit Schedule';
+  document.getElementById('em-id').value      = e.exam_id;
+  document.getElementById('em-date').value    = e.exam_date;
+  document.getElementById('em-time').value    = e.exam_time?.substring(0,5) || '';
+  document.getElementById('em-venue').value   = e.venue;
+  document.getElementById('em-sy').value      = e.school_year || '2025-2026';
+  document.getElementById('em-sem').value     = e.semester || '1st';
+  document.getElementById('em-slots').value   = e.max_slots;
+  document.getElementById('em-notes').value   = e.notes || '';
+  document.getElementById('em-active').value  = e.is_active ? 'true' : 'false';
+  openModal('exam-modal');
+}
+
+async function saveExam() {
+  var id = document.getElementById('em-id').value;
+  var payload = {
+    exam_date:   document.getElementById('em-date').value,
+    exam_time:   document.getElementById('em-time').value,
+    venue:       document.getElementById('em-venue').value.trim(),
+    school_year: document.getElementById('em-sy').value,
+    semester:    document.getElementById('em-sem').value,
+    max_slots:   parseInt(document.getElementById('em-slots').value) || 50,
+    notes:       document.getElementById('em-notes').value.trim() || null,
+    is_active:   document.getElementById('em-active').value === 'true',
+  };
+  if (!payload.exam_date || !payload.exam_time || !payload.venue) { showToast('Date, time and venue are required.', 'danger'); return; }
+  const { error } = id
+    ? await sb.from('exam_schedules').update(payload).eq('exam_id', id)
+    : await sb.from('exam_schedules').insert([payload]);
+  if (error) { showToast('Error: ' + error.message, 'danger'); return; }
+  showToast(id ? 'Schedule updated.' : 'Schedule created.', 'success');
+  closeModal('exam-modal');
+  loadExams();
+}
+
+async function deleteExam(id) {
+  if (!confirm('Delete this exam schedule? All assigned applicants will be removed.')) return;
+  await sb.from('exam_applicants').delete().eq('exam_id', id);
+  await sb.from('exam_schedules').delete().eq('exam_id', id);
+  showToast('Deleted.', 'success');
+  loadExams();
+}
+
+async function openAssignModal(examId) {
+  assigningExamId = examId;
+  const { data: already } = await sb.from('exam_applicants').select('application_id').eq('exam_id', examId);
+  var assignedIds = (already||[]).map(a => a.application_id);
+  const { data: apps } = await sb.from('applications')
+    .select('application_id, status, school_year, semester, scholars(first_name, last_name, barangay)')
+    .in('status', ['pending','for_review']);
+  var unassigned = (apps||[]).filter(a => !assignedIds.includes(a.application_id));
+
+  document.getElementById('assign-modal-body').innerHTML = unassigned.length
+    ? `<p class="text-sm text-muted mb-3">${unassigned.length} unassigned applicant(s)</p>
+       <div class="table-wrap">
+       <table class="data-table">
+         <thead><tr>
+           <th><input type="checkbox" id="chk-all" onchange="document.querySelectorAll('.acheck').forEach(c=>c.checked=this.checked)"></th>
+           <th>Applicant</th><th>Barangay</th><th>School Year</th><th>Status</th>
+         </tr></thead>
+         <tbody>
+           ${unassigned.map(a => `
+           <tr>
+             <td><input type="checkbox" class="acheck" value="${a.application_id}" data-scholar="${a.scholars?.first_name||''} ${a.scholars?.last_name||''}"></td>
+             <td class="td-name">${a.scholars?.last_name||''}, ${a.scholars?.first_name||''}</td>
+             <td class="text-sm">${a.scholars?.barangay||'—'}</td>
+             <td class="text-sm">${a.school_year||'—'} / ${a.semester||'—'}</td>
+             <td>${statusBadge(a.status)}</td>
+           </tr>`).join('')}
+         </tbody>
+       </table></div>`
+    : `<div class="empty-state"><i class="bi bi-person-check" style="font-size:36px;display:block;margin-bottom:.5rem"></i>All pending applicants are already assigned.</div>`;
+  openModal('assign-modal');
+}
+
+async function saveAssignments() {
+  var checked = [...document.querySelectorAll('.acheck:checked')];
+  if (!checked.length) { showToast('Select at least one applicant.', 'danger'); return; }
+  var count = 0;
+  for (const cb of checked) {
+    var appId = parseInt(cb.value);
+    const { data: app } = await sb.from('applications').select('scholar_id, scholars(email)').eq('application_id', appId).single();
+    const { data: student } = app?.scholars?.email
+      ? await sb.from('students').select('student_id').eq('email', app.scholars.email).single()
+      : { data: null };
+    const { error } = await sb.from('exam_applicants').insert([{
+      exam_id:        assigningExamId,
+      application_id: appId,
+      student_id:     student?.student_id || null,
+    }]);
+    if (!error) {
+      await sb.from('applications').update({ status: 'for_review' }).eq('application_id', appId);
+      count++;
+    }
+  }
+  showToast(`${count} applicant(s) assigned.`, 'success');
+  closeModal('assign-modal');
+  loadExams();
+}
+
+async function openResultsModal(examId) {
+  const { data } = await sb.from('exam_applicants')
+    .select('*, applications(scholar_id, scholars(first_name, last_name, barangay, school, course))')
+    .eq('exam_id', examId);
+
+  var rows = (data||[]).map(ea => {
+    var sc = ea.applications?.scholars || {};
+    return `<tr>
+      <td><div class="td-name">${sc.last_name||'—'}, ${sc.first_name||''}</div><div class="td-sub">${sc.barangay||''}</div></td>
+      <td class="text-sm">${sc.school||'—'}</td>
+      <td>${statusBadge(ea.result||'pending')}</td>
+      <td class="fw-700">${ea.score != null ? ea.score : '—'}</td>
+      <td class="text-sm text-muted">${ea.remarks||'—'}</td>
+      <td>
+        <button class="btn btn-outline btn-xs" onclick="openRecordModal(${ea.ea_id},'${sc.first_name} ${sc.last_name}','${ea.result||'passed'}',${ea.score||0},'${ea.remarks||''}')">
+          <i class="bi bi-pencil-fill"></i> Record
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  var pcount = (data||[]).filter(a=>a.result==='passed').length;
+  var fcount = (data||[]).filter(a=>a.result==='failed').length;
+  var pending= (data||[]).filter(a=>!a.result||a.result==='pending').length;
+
+  document.getElementById('results-modal-body').innerHTML = `
+    <div class="d-flex gap-2 mb-3">
+      <span class="badge badge-approved">Passed: ${pcount}</span>
+      <span class="badge badge-rejected">Failed: ${fcount}</span>
+      <span class="badge badge-inactive">Pending: ${pending}</span>
+    </div>
+    <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Applicant</th><th>School</th><th>Result</th><th>Score</th><th>Remarks</th><th>Action</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="6" class="empty-state">No applicants assigned.</td></tr>`}</tbody>
+    </table></div>`;
+  openModal('results-modal');
+}
+
+function openRecordModal(eaId, name, result, score, remarks) {
+  document.getElementById('rec-ea-id').value = eaId;
+  document.getElementById('rec-name').textContent = name;
+  document.getElementById('rec-score').value = score || '';
+  document.getElementById('rec-remarks').value = remarks || '';
+  setResult(result || 'passed');
+  openModal('record-modal');
+}
+
+function setResult(val) {
+  document.getElementById('rec-result').value = val;
+  document.getElementById('btn-passed').className = `btn w-100 ${val==='passed' ? 'btn-success' : 'btn-outline'}`;
+  document.getElementById('btn-failed').className = `btn w-100 ${val==='failed' ? 'btn-danger'  : 'btn-outline'}`;
+}
+
+async function submitResult() {
+  var eaId    = document.getElementById('rec-ea-id').value;
+  var result  = document.getElementById('rec-result').value;
+  var score   = document.getElementById('rec-score').value || null;
+  var remarks = document.getElementById('rec-remarks').value.trim() || null;
+
+  await sb.from('exam_applicants').update({ result, score, remarks, result_recorded_at: new Date().toISOString() }).eq('ea_id', eaId);
+
+  // Auto-update application status
+  const { data: ea } = await sb.from('exam_applicants').select('application_id').eq('ea_id', eaId).single();
+  if (ea) {
+    var newStatus = result === 'passed' ? 'approved' : 'rejected';
+    await sb.from('applications').update({ status: newStatus }).eq('application_id', ea.application_id);
+    if (result === 'passed') {
+      const { data: app } = await sb.from('applications').select('scholar_id').eq('application_id', ea.application_id).single();
+      if (app?.scholar_id) await sb.from('scholars').update({ status: 'active' }).eq('scholar_id', app.scholar_id);
+    }
+  }
+
+  showToast('Result recorded.', 'success');
+  closeModal('record-modal');
+  closeModal('results-modal');
+  loadExams();
+}
+
+loadExams();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage Accounts | Admin | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html"><div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div><span class="brand-full">Cainta Scholarship</span><span class="brand-short" style="display:none">Cainta</span>
+  </a>
+  <div class="topbar-right"><span class="topbar-user" id="topbar-user"></span><button class="btn-logout" onclick="staffLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button></div>
+</header>
+<nav class="sidebar" id="sidebar"></nav>
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text"><h2>Student Accounts</h2><p>Deactivate inactive or policy-violating student accounts</p></div>
+    <div class="page-actions">
+      <button class="btn btn-warning btn-sm" onclick="bulkDeactivate()"><i class="bi bi-clock-history"></i> Auto-Deactivate Inactive (1yr+)</button>
+    </div>
+  </div>
+  <div class="filter-bar">
+    <button class="filter-pill active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-pill" onclick="setFilter('active',this)">Active</button>
+    <button class="filter-pill" onclick="setFilter('inactive',this)">Inactive</button>
+    <button class="filter-pill" onclick="setFilter('flagged',this)">⚠ Flagged (1yr+ inactive)</button>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Barangay</th><th>Last Login</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="accounts-tbody"><tr><td colspan="7" class="empty-state">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- DEACTIVATE MODAL -->
+<div class="modal-overlay" id="deact-modal">
+  <div class="modal-box" style="max-width:400px">
+    <div class="modal-header" style="background:#dc2626"><span class="modal-title"><i class="bi bi-person-dash-fill"></i> Deactivate Account</span><button class="modal-close" onclick="closeModal('deact-modal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="deact-id">
+      <div class="alert alert-danger mb-3"><i class="bi bi-exclamation-triangle-fill"></i> The student <strong id="deact-name"></strong> will no longer be able to log in.</div>
+      <div class="form-group">
+        <label class="form-label">Reason *</label>
+        <select class="form-select" id="deact-reason">
+          <option value="Graduated">Graduated</option>
+          <option value="Dropped / Transferred">Dropped / Transferred</option>
+          <option value="Inactive for over 1 year">Inactive for over 1 year</option>
+          <option value="Policy violation">Policy violation</option>
+          <option value="Request of student">Request of student</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('deact-modal')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDeactivate()"><i class="bi bi-person-dash-fill"></i> Deactivate</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var user = renderStaffShell('Manage Accounts');
+var accountsData = [];
+var currentFilter = 'all';
+
+async function loadAccounts() {
+  const { data } = await sb.from('students').select('*').order('last_name');
+  accountsData = data || [];
+  renderAccounts();
+}
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderAccounts();
+}
+
+function renderAccounts() {
+  var now = Date.now();
+  var ONE_YEAR = 365 * 24 * 3600 * 1000;
+  var filtered = accountsData;
+  if (currentFilter === 'active')   filtered = accountsData.filter(s => s.is_active);
+  if (currentFilter === 'inactive') filtered = accountsData.filter(s => !s.is_active);
+  if (currentFilter === 'flagged')  filtered = accountsData.filter(s => {
+    if (!s.is_active) return false;
+    var lastLogin = s.last_login ? new Date(s.last_login).getTime() : new Date(s.created_at).getTime();
+    return (now - lastLogin) > ONE_YEAR;
+  });
+
+  document.getElementById('accounts-tbody').innerHTML = filtered.length
+    ? filtered.map((s,i) => {
+        var lastLogin = s.last_login ? new Date(s.last_login).getTime() : new Date(s.created_at).getTime();
+        var daysSince = Math.floor((now - lastLogin) / (1000*3600*24));
+        var isFlagged = s.is_active && daysSince >= 365;
+        return `<tr style="${isFlagged ? 'background:#fffbeb' : ''}">
+          <td class="text-sm text-muted">${i+1}</td>
+          <td>
+            ${isFlagged ? '<i class="bi bi-exclamation-triangle-fill" style="color:#d97706"></i> ' : ''}
+            <span class="td-name">${s.last_name}, ${s.first_name}</span>
+            ${!s.is_active && s.deactivation_reason ? `<div class="td-sub">${s.deactivation_reason}</div>` : ''}
+          </td>
+          <td class="text-sm">${s.email}</td>
+          <td class="text-sm">${s.barangay||'—'}</td>
+          <td>
+            <div class="text-sm">${s.last_login ? fmtDate(s.last_login) : 'Never logged in'}</div>
+            <div class="td-sub">${s.last_login ? daysSince + ' days ago' : 'Registered ' + fmtDate(s.created_at)}</div>
+          </td>
+          <td>${statusBadge(s.is_active ? 'active' : 'inactive')}</td>
+          <td>
+            ${s.is_active
+              ? `<button class="btn btn-danger btn-xs" onclick="openDeactModal(${s.student_id},'${s.first_name} ${s.last_name}')"><i class="bi bi-person-dash-fill"></i> Deactivate</button>`
+              : `<button class="btn btn-success btn-xs" onclick="reactivate(${s.student_id})"><i class="bi bi-person-check-fill"></i> Reactivate</button>`}
+          </td>
+        </tr>`;
+      }).join('')
+    : `<tr><td colspan="7" class="empty-state"><i class="bi bi-people" style="font-size:36px;display:block;margin-bottom:.5rem"></i>No accounts found.</td></tr>`;
+}
+
+function openDeactModal(id, name) {
+  document.getElementById('deact-id').value = id;
+  document.getElementById('deact-name').textContent = name;
+  openModal('deact-modal');
+}
+
+async function confirmDeactivate() {
+  var id     = document.getElementById('deact-id').value;
+  var reason = document.getElementById('deact-reason').value;
+  await sb.from('students').update({ is_active: false, deactivation_reason: reason, deactivated_at: new Date().toISOString() }).eq('student_id', id);
+  showToast('Account deactivated.', 'success');
+  closeModal('deact-modal');
+  loadAccounts();
+}
+
+async function reactivate(id) {
+  if (!confirm('Reactivate this account?')) return;
+  await sb.from('students').update({ is_active: true, deactivation_reason: null, deactivated_at: null }).eq('student_id', id);
+  showToast('Account reactivated.', 'success');
+  loadAccounts();
+}
+
+async function bulkDeactivate() {
+  var now = Date.now();
+  var ONE_YEAR = 365 * 24 * 3600 * 1000;
+  var toDeact = accountsData.filter(s => {
+    if (!s.is_active) return false;
+    var lastLogin = s.last_login ? new Date(s.last_login).getTime() : new Date(s.created_at).getTime();
+    return (now - lastLogin) > ONE_YEAR;
+  });
+  if (!toDeact.length) { showToast('No accounts flagged for auto-deactivation.', 'info'); return; }
+  if (!confirm(`Auto-deactivate ${toDeact.length} account(s) inactive for 1+ year?`)) return;
+  for (const s of toDeact) {
+    await sb.from('students').update({ is_active: false, deactivation_reason: 'Automatically deactivated — inactive for over 1 year', deactivated_at: new Date().toISOString() }).eq('student_id', s.student_id);
+  }
+  showToast(`${toDeact.length} account(s) deactivated.`, 'success');
+  loadAccounts();
+}
+
+loadAccounts();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Renewals | Officer | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="applications.html"><div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div><span class="brand-full">Cainta Scholarship</span><span class="brand-short" style="display:none">Cainta</span>
+  </a>
+  <div class="topbar-right"><span class="topbar-user" id="topbar-user"></span><button class="btn-logout" onclick="staffLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button></div>
+</header>
+<nav class="sidebar" id="sidebar"></nav>
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text"><h2>Renewal Applications</h2><p>Review scholar renewal requests</p></div>
+  </div>
+  <div class="filter-bar">
+    <button class="filter-pill active" onclick="setFilter('pending',this)">Pending</button>
+    <button class="filter-pill" onclick="setFilter('approved',this)">Approved</button>
+    <button class="filter-pill" onclick="setFilter('rejected',this)">Rejected</button>
+    <button class="filter-pill" onclick="setFilter('all',this)">All</button>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Scholar</th><th>New School</th><th>Course</th><th>Yr</th><th>GWA</th><th>Year/Sem</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="renewals-tbody"><tr><td colspan="10" class="empty-state">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<div class="modal-overlay" id="renewal-modal">
+  <div class="modal-box" style="max-width:580px">
+    <div class="modal-header"><span class="modal-title"><i class="bi bi-arrow-clockwise"></i> Review Renewal</span><button class="modal-close" onclick="closeModal('renewal-modal')">&times;</button></div>
+    <div class="modal-body" id="renewal-modal-body"></div>
+  </div>
+</div>
+
+<script src="../js/sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var user = renderStaffShell('Renewals');
+var renewalsData=[]; let currentFilter='pending';
+
+async function loadRenewals() {
+  const {data}=await sb.from('renewal_applications').select('*,scholars(first_name,last_name,barangay)').order('submitted_at',{ascending:false});
+  renewalsData=data||[]; renderRenewals();
+}
+function setFilter(f,el) { currentFilter=f; document.querySelectorAll('.filter-pill').forEach(p=>p.classList.remove('active')); el.classList.add('active'); renderRenewals(); }
+function renderRenewals() {
+  var filtered=currentFilter==='all'?renewalsData:renewalsData.filter(r=>r.status===currentFilter);
+  document.getElementById('renewals-tbody').innerHTML=filtered.length
+    ? filtered.map((r,i)=>`<tr>
+        <td class="text-sm text-muted">${i+1}</td>
+        <td><div class="td-name">${r.scholars?.last_name||'—'}, ${r.scholars?.first_name||''}</div><div class="td-sub">${r.scholars?.barangay||''}</div></td>
+        <td class="text-sm fw-600">${r.new_school||'—'}</td><td class="text-sm">${r.new_course||'—'}</td>
+        <td class="text-sm">${r.new_year_level||'—'}</td><td class="text-sm">${r.gwa||'—'}</td>
+        <td class="text-sm">${r.school_year||'—'} / ${r.semester||'—'}</td>
+        <td class="text-sm text-muted">${fmtDate(r.submitted_at)}</td>
+        <td>${statusBadge(r.status)}</td>
+        <td><button class="btn btn-outline btn-xs" onclick='openRenewal(${JSON.stringify(r).replace(/'/g,"&#39;")})'>
+          <i class="bi bi-eye-fill"></i> ${r.status==='pending'?'Review':'View'}
+        </button></td>
+      </tr>`).join('')
+    : `<tr><td colspan="10" class="empty-state"><i class="bi bi-arrow-clockwise" style="font-size:36px;display:block;margin-bottom:.5rem"></i>No renewal applications.</td></tr>`;
+}
+function openRenewal(r) {
+  var isPending=r.status==='pending';
+  document.getElementById('renewal-modal-body').innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;font-size:13px;margin-bottom:1rem;padding:1rem;background:var(--gray-50);border-radius:var(--radius)">
+      <div><span class="text-muted">Scholar:</span> <strong>${r.scholars?.last_name||''}, ${r.scholars?.first_name||''}</strong></div>
+      <div><span class="text-muted">Barangay:</span> ${r.scholars?.barangay||'—'}</div>
+      <div><span class="text-muted">New School:</span> ${r.new_school||'—'}</div>
+      <div><span class="text-muted">New Course:</span> ${r.new_course||'—'}</div>
+      <div><span class="text-muted">Year Level:</span> ${r.new_year_level||'—'}</div>
+      <div><span class="text-muted">GWA:</span> ${r.gwa||'—'}</div>
+      <div><span class="text-muted">School Year:</span> ${r.school_year||'—'}</div>
+      <div><span class="text-muted">Semester:</span> ${r.semester||'—'}</div>
+    </div>
+    ${isPending?`
+    <div class="form-group mb-3"><label class="form-label">Remarks <span class="text-muted text-sm">(optional)</span></label><input class="form-control" id="ren-remarks" placeholder="Notes for the scholar"></div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-success" onclick="decide(${r.renewal_id},'approved',${r.scholar_id},'${r.new_school}','${r.new_course}',${r.new_year_level||1})"><i class="bi bi-check-circle-fill"></i> Approve</button>
+      <button class="btn btn-danger" onclick="decide(${r.renewal_id},'rejected',0,'','',0)"><i class="bi bi-x-circle-fill"></i> Reject</button>
+      <button class="btn btn-outline" onclick="closeModal('renewal-modal')">Cancel</button>
+    </div>`:
+    `<div class="alert alert-${r.status==='approved'?'success':'danger'}"><i class="bi bi-${r.status==='approved'?'check-circle-fill':'x-circle-fill'}"></i> <strong>${r.status.charAt(0).toUpperCase()+r.status.slice(1)}</strong>${r.remarks?' — '+r.remarks:''}</div>`}`;
+  openModal('renewal-modal');
+}
+async function decide(id,status,scholarId,school,course,yr) {
+  var remarks=document.getElementById('ren-remarks')?.value.trim()||'';
+  await sb.from('renewal_applications').update({status,remarks,reviewed_at:new Date().toISOString()}).eq('renewal_id',id);
+  if (status==='approved'&&scholarId) await sb.from('scholars').update({school,course,year_level:yr,status:'active'}).eq('scholar_id',scholarId);
+  showToast('Renewal '+status+'.','success'); closeModal('renewal-modal'); loadRenewals();
+}
+loadRenewals();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

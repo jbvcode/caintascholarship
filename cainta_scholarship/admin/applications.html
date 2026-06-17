@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Applications | Admin | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div>
+    Cainta Scholarship
+  </a>
+  <div class="topbar-right">
+    <span class="topbar-user" id="topbar-user"></span>
+    <button class="btn-logout" onclick="staffLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+  </div>
+</header>
+
+<nav class="sidebar" id="sidebar"></nav>
+
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text">
+      <h2>Applications</h2>
+      <p>Review and process scholarship applications</p>
+    </div>
+    <div class="page-actions">
+      <div class="search-wrap">
+        <i class="bi bi-search"></i>
+        <input class="form-control" id="app-search" placeholder="Search applicant name..." oninput="renderApps()" style="width:220px">
+      </div>
+    </div>
+  </div>
+
+  <div class="filter-bar" id="filter-bar">
+    <button class="filter-pill active" data-filter="all"       onclick="setFilter('all',this)">All</button>
+    <button class="filter-pill"        data-filter="pending"    onclick="setFilter('pending',this)">Pending</button>
+    <button class="filter-pill"        data-filter="for_review" onclick="setFilter('for_review',this)">For Review</button>
+    <button class="filter-pill"        data-filter="approved"   onclick="setFilter('approved',this)">Approved</button>
+    <button class="filter-pill"        data-filter="rejected"   onclick="setFilter('rejected',this)">Rejected</button>
+    <button class="filter-pill"        data-filter="incomplete" onclick="setFilter('incomplete',this)">Incomplete</button>
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Applicant</th>
+            <th>Barangay</th>
+            <th>School</th>
+            <th>Year / Sem</th>
+            <th>Type</th>
+            <th>Submitted</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="apps-tbody">
+          <tr><td colspan="9" class="empty-state"><i class="bi bi-hourglass"></i><br>Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- ══ REVIEW MODAL ══ -->
+<div class="modal-overlay" id="review-modal">
+  <div class="modal-box" style="max-width:780px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-file-earmark-text-fill"></i> Review Application</span>
+      <button class="modal-close" onclick="closeModal('review-modal')">&times;</button>
+    </div>
+    <div class="modal-body" id="review-modal-body"></div>
+  </div>
+</div>
+
+<script src="../js/sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var user = renderStaffShell('Applications');
+var appsData = [];
+var currentFilter = 'all';
+
+// Pick up URL filter param
+var urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('filter')) {
+  currentFilter = urlParams.get('filter');
+  document.querySelectorAll('.filter-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.filter === currentFilter);
+  });
+}
+
+async function loadApps() {
+  const { data, error } = await sb.from('applications')
+    .select('*, scholars(first_name, last_name, barangay, school, course, year_level, email)')
+    .order('submitted_at', {ascending: false});
+  if (error) { showToast('Error loading applications: ' + error.message, 'danger'); return; }
+  appsData = data || [];
+  renderApps();
+}
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderApps();
+}
+
+function renderApps() {
+  var q = document.getElementById('app-search').value.toLowerCase();
+  var filtered = appsData;
+  if (currentFilter !== 'all') filtered = filtered.filter(a => a.status === currentFilter);
+  if (q) filtered = filtered.filter(a => {
+    var name = ((a.scholars?.last_name||'') + ' ' + (a.scholars?.first_name||'')).toLowerCase();
+    return name.includes(q) || (a.scholars?.barangay||'').toLowerCase().includes(q);
+  });
+
+  document.getElementById('apps-tbody').innerHTML = filtered.length ? filtered.map((a,i) => `
+    <tr>
+      <td class="text-sm text-muted">${i+1}</td>
+      <td>
+        <div class="td-name">${a.scholars?.last_name||'—'}, ${a.scholars?.first_name||''}</div>
+        <div class="td-sub">${a.scholars?.email||''}</div>
+      </td>
+      <td class="text-sm">${a.scholars?.barangay||'—'}</td>
+      <td>
+        <div class="text-sm fw-600">${a.scholars?.school||'—'}</div>
+        <div class="td-sub">${a.scholars?.course||''} — Yr ${a.scholars?.year_level||''}</div>
+      </td>
+      <td class="text-sm">${a.school_year||'—'} / ${a.semester||'—'}</td>
+      <td><span style="font-size:11px;color:var(--gray-500);text-transform:capitalize">${a.application_type||'new'}</span></td>
+      <td class="text-sm text-muted">${fmtDate(a.submitted_at)}</td>
+      <td>${statusBadge(a.status)}</td>
+      <td>
+        <button class="btn btn-outline btn-xs" onclick="reviewApp(${a.application_id})">
+          <i class="bi bi-eye-fill"></i> Review
+        </button>
+      </td>
+    </tr>`).join('')
+  : `<tr><td colspan="9" class="empty-state"><i class="bi bi-inbox" style="font-size:36px;display:block;margin-bottom:.5rem"></i>No applications found for this filter.</td></tr>`;
+}
+
+async function reviewApp(appId) {
+  const { data: app }  = await sb.from('applications').select('*, scholars(*)').eq('application_id', appId).single();
+  const { data: docs } = await sb.from('documents').select('*').eq('application_id', appId);
+  var sc = app.scholars || {};
+  var docMap = {};
+  (docs||[]).forEach(d => { docMap[d.document_type] = d; });
+  var docTypes = ['grade_slip','enrollment_receipt','enrollment_form'];
+  var docLabels = { grade_slip:'Grade Slip / Transcript', enrollment_receipt:'Enrollment Receipt', enrollment_form:'Enrollment Form (COR)' };
+  var valIcon = v => ({ valid:'✅ Valid', invalid:'❌ Invalid', manual_review:'⚠ Needs Review', pending:'⏳ Pending' }[v] || '—');
+  var canDecide = user.role === 'admin' || user.role === 'officer';
+
+  document.getElementById('review-modal-body').innerHTML = `
+    <!-- Applicant Info -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;font-size:13px;margin-bottom:1.25rem;padding:1rem;background:var(--gray-50);border-radius:var(--radius-lg)">
+      <div><span class="text-muted">Applicant:</span> <strong>${sc.last_name||''}, ${sc.first_name||''} ${sc.middle_name||''}</strong></div>
+      <div><span class="text-muted">Barangay:</span> ${sc.barangay||'—'}</div>
+      <div><span class="text-muted">Email:</span> ${sc.email||'—'}</div>
+      <div><span class="text-muted">Contact:</span> ${sc.contact_no||'—'}</div>
+      <div><span class="text-muted">School:</span> ${sc.school||'—'}</div>
+      <div><span class="text-muted">Course:</span> ${sc.course||'—'} — Year ${sc.year_level||'—'}</div>
+      <div><span class="text-muted">School Year:</span> ${app.school_year||'—'} / ${app.semester||'—'}</div>
+      <div><span class="text-muted">GWA:</span> ${app.gwa||'—'}</div>
+      <div><span class="text-muted">Father:</span> ${app.father_name||'—'} (${app.father_occupation||'—'})</div>
+      <div><span class="text-muted">Mother:</span> ${app.mother_name||'—'} (${app.mother_occupation||'—'})</div>
+      <div><span class="text-muted">Monthly Income:</span> ${fmt(app.monthly_income)}</div>
+      <div><span class="text-muted">Current Status:</span> ${statusBadge(app.status)}</div>
+    </div>
+
+    <!-- Documents -->
+    <p class="section-label" style="margin-top:0"><i class="bi bi-file-earmark-fill"></i> Submitted Documents</p>
+    <div class="table-wrap mb-3">
+      <table class="data-table">
+        <thead><tr><th>Document</th><th>File</th><th>Validation</th><th>Notes</th><th>Verified</th></tr></thead>
+        <tbody>
+          ${docTypes.map(dt => {
+            var d = docMap[dt];
+            return `<tr>
+              <td class="fw-600">${docLabels[dt]}</td>
+              <td>${d ? `<a href="#" onclick="alert('File: ${d.file_path}')" style="font-size:12px;color:var(--navy)"><i class="bi bi-file-earmark"></i> ${d.file_path}</a>` : '<span style="color:var(--danger);font-size:12px">Missing</span>'}</td>
+              <td style="font-size:12px">${d ? valIcon(d.validation_status) : '—'}</td>
+              <td style="font-size:11px;color:var(--gray-500);max-width:200px">${d?.validation_notes||'—'}</td>
+              <td>${d ? `<button class="btn btn-xs ${d.verified?'btn-success':'btn-outline'}" data-doc-id="${d.document_id}" onclick="toggleVerify(${d.document_id},${!d.verified},'${dt}')"><i class="bi bi-${d.verified?'check-circle-fill':'circle'}"></i> ${d.verified?'Verified':'Mark Verified'}</button>` : '—'}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    ${app.remarks ? `<div class="alert alert-info mb-3"><i class="bi bi-chat-left-text-fill"></i> <strong>Previous Remarks:</strong> ${app.remarks}</div>` : ''}
+
+    <!-- Decision -->
+    ${canDecide ? `
+    <p class="section-label"><i class="bi bi-check2-circle"></i> Decision</p>
+    <div class="form-row mb-3">
+      <div>
+        <label class="form-label">Update Status</label>
+        <select class="form-select" id="rv-status" onchange="onStatusChange(this.value)">
+          <option value="pending"    ${app.status==='pending'   ?'selected':''}>Pending</option>
+          <option value="for_review" ${app.status==='for_review'?'selected':''}>For Review</option>
+          <option value="approved"   ${app.status==='approved'  ?'selected':''}>Approved</option>
+          <option value="rejected"   ${app.status==='rejected'  ?'selected':''}>Rejected</option>
+          <option value="incomplete" ${app.status==='incomplete'?'selected':''}>Incomplete</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Remarks / Notes</label>
+        <input class="form-control" id="rv-remarks" placeholder="Add remarks for the student..." value="${app.remarks||''}">
+      </div>
+    </div>
+
+    <!-- Resubmit docs checkboxes — visible only when Incomplete is selected -->
+    <div id="resubmit-section" style="display:${app.status==='incomplete'?'block':'none'};margin-bottom:1rem;padding:12px;background:var(--warning-bg);border-radius:var(--radius);border:1px solid #fcd34d">
+      <p style="font-size:12px;font-weight:700;color:#78350f;margin-bottom:8px">
+        <i class="bi bi-file-earmark-x-fill"></i> Select which documents the student needs to resubmit:
+      </p>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        ${docTypes.map(dt => `
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;font-weight:500">
+            <input type="checkbox" name="rsub" value="${dt}" ${(app.resubmit_docs||'').includes(dt)?'checked':''}
+              style="width:16px;height:16px;accent-color:var(--navy)">
+            ${docLabels[dt]}
+          </label>`).join('')}
+      </div>
+      <p style="font-size:11px;color:#92400e;margin-top:8px"><i class="bi bi-info-circle"></i> The student will only re-upload these specific documents. Their personal info, family info, and school info will be kept.</p>
+    </div>
+
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="saveDecision(${appId})"><i class="bi bi-save-fill"></i> Save Decision</button>
+      <button class="btn btn-outline" onclick="closeModal('review-modal')">Cancel</button>
+    </div>
+    ` : `<div class="alert alert-info"><i class="bi bi-info-circle-fill"></i> You do not have permission to update this application.</div>`}`;
+
+  openModal('review-modal');
+}
+
+function onStatusChange(val) {
+  document.getElementById('resubmit-section').style.display = val === 'incomplete' ? 'block' : 'none';
+  if (val !== 'incomplete') {
+    document.querySelectorAll('input[name="rsub"]').forEach(c => c.checked = false);
+  }
+}
+
+async function toggleVerify(docId, verified, dt) {
+  await sb.from('documents').update({ verified }).eq('document_id', docId);
+  showToast(verified ? 'Document marked as verified.' : 'Verification removed.', 'success');
+  // Reload modal to refresh doc status
+  var statusEl = document.querySelector(`[data-doc-id='${docId}']`);
+  if (statusEl) {
+    statusEl.innerHTML = `<i class="bi bi-${verified?'check-circle-fill':'circle'}"></i> ${verified?'Verified':'Mark Verified'}`;
+    statusEl.className = `btn btn-xs ${verified?'btn-success':'btn-outline'}`;
+    statusEl.setAttribute('onclick', `toggleVerify(${docId},${!verified},'${dt}')`);
+  }
+}
+
+async function saveDecision(appId) {
+  var status  = document.getElementById('rv-status').value;
+  var remarks = document.getElementById('rv-remarks').value.trim();
+  var resubmitDocs = [...document.querySelectorAll('input[name="rsub"]:checked')].map(c=>c.value);
+
+  var payload = {
+    status,
+    remarks,
+    requires_resubmit: status === 'incomplete' && resubmitDocs.length > 0,
+    resubmit_docs: resubmitDocs.length ? resubmitDocs.join(',') : null,
+  };
+
+  const { error } = await sb.from('applications').update(payload).eq('application_id', appId);
+  if (error) { showToast('Error: ' + error.message, 'danger'); return; }
+
+  // Update scholar status based on decision
+  var appRecord = await sb.from('applications').select('scholar_id').eq('application_id', appId).single();
+  if (appRecord.data && appRecord.data.scholar_id) {
+    var scholarId = appRecord.data.scholar_id;
+    if (status === 'approved') {
+      await sb.from('scholars').update({ status: 'active' }).eq('scholar_id', scholarId);
+    } else if (status === 'rejected') {
+      await sb.from('scholars').update({ status: 'inactive' }).eq('scholar_id', scholarId);
+    }
+    // pending/for_review/incomplete leave scholar status as-is
+  }
+
+  showToast('Decision saved successfully.', 'success');
+  closeModal('review-modal');
+  loadApps();
+}
+
+loadApps();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scholars | Admin | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div>
+    Cainta Scholarship
+  </a>
+  <div class="topbar-right">
+    <span class="topbar-user" id="topbar-user"></span>
+    <button class="btn-logout" onclick="staffLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+  </div>
+</header>
+
+<nav class="sidebar" id="sidebar"></nav>
+
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text">
+      <h2>Scholars</h2>
+      <p>Manage all scholar records</p>
+    </div>
+    <div class="page-actions">
+      <div class="search-wrap">
+        <i class="bi bi-search"></i>
+        <input class="form-control" id="scholar-search" placeholder="Search name or barangay..." oninput="renderScholars()" style="width:210px">
+      </div>
+      <a href="archived-scholars.html" class="btn btn-outline btn-sm"><i class="bi bi-archive-fill"></i> Archived</a>
+      <button class="btn btn-primary btn-sm" onclick="openScholarModal()"><i class="bi bi-plus-lg"></i> Add Scholar</button>
+    </div>
+  </div>
+
+  <!-- Status filter pills -->
+  <div class="filter-bar">
+    <button class="filter-pill active" onclick="setScholarFilter('all',this)">All</button>
+    <button class="filter-pill" onclick="setScholarFilter('active',this)">Active</button>
+    <button class="filter-pill" onclick="setScholarFilter('pending',this)">Pending Approval</button>
+    <button class="filter-pill" onclick="setScholarFilter('inactive',this)">Inactive</button>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-header-title"><i class="bi bi-people-fill"></i> Scholar List</span>
+      <span id="scholar-count" class="text-sm" style="color:rgba(255,255,255,.75)"></span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Barangay</th>
+            <th>School</th>
+            <th>Course</th>
+            <th>Year</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="scholars-tbody">
+          <tr><td colspan="8" class="empty-state"><i class="bi bi-hourglass"></i><br>Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- ══ SCHOLAR MODAL ══ -->
+<div class="modal-overlay" id="scholar-modal">
+  <div class="modal-box" style="max-width:600px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-person-plus-fill"></i> <span id="scholar-modal-title">Add Scholar</span></span>
+      <button class="modal-close" onclick="closeModal('scholar-modal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="sm-id">
+      <p class="section-label" style="margin-top:0"><i class="bi bi-person"></i> Personal Information</p>
+      <div class="form-row mb-3">
+        <div class="form-group"><label class="form-label">Last Name *</label><input class="form-control" id="sm-lname" placeholder="Dela Cruz"></div>
+        <div class="form-group"><label class="form-label">First Name *</label><input class="form-control" id="sm-fname" placeholder="Juan"></div>
+      </div>
+      <div class="form-row mb-3">
+        <div class="form-group"><label class="form-label">Middle Name</label><input class="form-control" id="sm-mname"></div>
+        <div class="form-group"><label class="form-label">Birthdate</label><input class="form-control" type="date" id="sm-bdate"></div>
+      </div>
+      <div class="form-row mb-3">
+        <div class="form-group">
+          <label class="form-label">Gender</label>
+          <select class="form-select" id="sm-gender">
+            <option value="">Select gender</option>
+            <option>Male</option><option>Female</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Contact No.</label><input class="form-control" id="sm-contact" placeholder="09XXXXXXXXX"></div>
+      </div>
+      <div class="form-row mb-3">
+        <div class="form-group"><label class="form-label">Email</label><input class="form-control" type="email" id="sm-email" placeholder="email@example.com"></div>
+        <div class="form-group">
+          <label class="form-label">Barangay</label>
+          <select class="form-select" id="sm-barangay">
+            <option value="">Select barangay</option>
+            <option>Brgy. San Andres</option><option>Brgy. San Isidro</option><option>Brgy. San Juan</option>
+            <option>Brgy. San Roque</option><option>Brgy. Santa Rosa</option><option>Brgy. Santo Domingo</option><option>Brgy. Santo Niño</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group mb-3"><label class="form-label">Home Address</label><input class="form-control" id="sm-address" placeholder="House No., Street, Barangay"></div>
+
+      <p class="section-label"><i class="bi bi-building"></i> Academic Information</p>
+      <div class="form-row mb-3">
+        <div class="form-group"><label class="form-label">School / University</label><input class="form-control" id="sm-school" placeholder="e.g. STI College Ortigas-Cainta"></div>
+        <div class="form-group"><label class="form-label">Course</label><input class="form-control" id="sm-course" placeholder="e.g. BSIT"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Year Level</label>
+          <select class="form-select" id="sm-year">
+            <option value="">Select</option>
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select class="form-select" id="sm-status">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('scholar-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveScholar()"><i class="bi bi-save-fill"></i> Save Scholar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ARCHIVE MODAL ══ -->
+<div class="modal-overlay" id="archive-modal">
+  <div class="modal-box" style="max-width:400px">
+    <div class="modal-header" style="background:#d97706">
+      <span class="modal-title"><i class="bi bi-archive-fill"></i> Archive Scholar</span>
+      <button class="modal-close" onclick="closeModal('archive-modal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="arch-id">
+      <p style="font-size:13px;margin-bottom:.875rem">Archive <strong id="arch-name"></strong>? They will be hidden from the active list but their records will be kept.</p>
+      <div class="form-group">
+        <label class="form-label">Reason for Archiving *</label>
+        <select class="form-select" id="arch-reason">
+          <option value="Graduated">Graduated</option>
+          <option value="Dropped / Transferred">Dropped / Transferred</option>
+          <option value="Policy violation">Policy Violation</option>
+          <option value="Inactive">Inactive</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('archive-modal')">Cancel</button>
+      <button class="btn btn-warning" onclick="archiveScholar()"><i class="bi bi-archive-fill"></i> Archive</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var user = renderStaffShell('Scholars');
+var scholarsData = [];
+
+async function loadScholars() {
+  const { data, error } = await sb.from('scholars').select('*')
+    .eq('is_archived', false).order('barangay').order('last_name');
+  if (error) { showToast('Error loading scholars.', 'danger'); return; }
+  scholarsData = data || [];
+  renderScholars();
+}
+
+var scholarFilter = 'all';
+function setScholarFilter(f, el) {
+  scholarFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(function(p){ p.classList.remove('active'); });
+  if(el) el.classList.add('active');
+  renderScholars();
+}
+function renderScholars() {
+  var q = (document.getElementById('scholar-search')?.value || '').toLowerCase();
+  var filtered = scholarsData.filter(function(s) {
+    var name = (s.last_name + ' ' + s.first_name).toLowerCase();
+    var matchSearch = name.includes(q) || (s.barangay||'').toLowerCase().includes(q);
+    var matchFilter = scholarFilter === 'all' || (s.status || 'active') === scholarFilter;
+    return matchSearch && matchFilter;
+  });
+  var activeCount  = scholarsData.filter(function(s){ return (s.status||'active')==='active'; }).length;
+  var pendingCount = scholarsData.filter(function(s){ return s.status==='pending'; }).length;
+  document.getElementById('scholar-count').textContent = filtered.length + ' shown · ' + activeCount + ' active · ' + pendingCount + ' pending';
+  document.getElementById('scholars-tbody').innerHTML = filtered.length
+    ? filtered.map((s, i) => `
+      <tr>
+        <td class="text-sm text-muted">${i + 1}</td>
+        <td>
+          <div class="td-name">${s.last_name}, ${s.first_name} ${s.middle_name || ''}</div>
+          <div class="td-sub">${s.email || ''}</div>
+        </td>
+        <td class="text-sm">${s.barangay || '—'}</td>
+        <td>
+          <div class="text-sm fw-600">${s.school || '—'}</div>
+        </td>
+        <td class="text-sm">${s.course || '—'}</td>
+        <td class="text-sm">${s.year_level || '—'}</td>
+        <td>${statusBadge(s.status || 'active')}</td>
+        <td>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline btn-xs" title="Edit" onclick='editScholar(${JSON.stringify(s).replace(/'/g,"&#39;")})'>
+              <i class="bi bi-pencil-fill"></i>
+            </button>
+            <button class="btn btn-warning btn-xs" title="Archive" onclick="openArchiveModal(${s.scholar_id}, '${s.first_name} ${s.last_name}')">
+              <i class="bi bi-archive-fill"></i>
+            </button>
+            <button class="btn btn-danger btn-xs" title="Delete" onclick="deleteScholar(${s.scholar_id}, '${s.first_name} ${s.last_name}')">
+              <i class="bi bi-trash-fill"></i>
+            </button>
+          </div>
+        </td>
+      </tr>`).join('')
+    : `<tr><td colspan="8" class="empty-state"><i class="bi bi-people" style="font-size:36px;display:block;margin-bottom:.5rem"></i>No scholars found.</td></tr>`;
+}
+
+function openScholarModal() {
+  document.getElementById('scholar-modal-title').textContent = 'Add Scholar';
+  document.getElementById('sm-id').value = '';
+  ['sm-lname','sm-fname','sm-mname','sm-email','sm-contact','sm-address','sm-school','sm-course'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('sm-bdate').value = '';
+  document.getElementById('sm-gender').value = '';
+  document.getElementById('sm-barangay').value = '';
+  document.getElementById('sm-year').value = '';
+  document.getElementById('sm-status').value = 'active';
+  openModal('scholar-modal');
+}
+
+function editScholar(s) {
+  document.getElementById('scholar-modal-title').textContent = 'Edit Scholar';
+  document.getElementById('sm-id').value      = s.scholar_id;
+  document.getElementById('sm-lname').value   = s.last_name   || '';
+  document.getElementById('sm-fname').value   = s.first_name  || '';
+  document.getElementById('sm-mname').value   = s.middle_name || '';
+  document.getElementById('sm-email').value   = s.email       || '';
+  document.getElementById('sm-contact').value = s.contact_no  || '';
+  document.getElementById('sm-address').value = s.address     || '';
+  document.getElementById('sm-school').value  = s.school      || '';
+  document.getElementById('sm-course').value  = s.course      || '';
+  document.getElementById('sm-bdate').value   = s.birthdate   || '';
+  document.getElementById('sm-gender').value  = s.gender      || '';
+  document.getElementById('sm-barangay').value= s.barangay    || '';
+  document.getElementById('sm-year').value    = s.year_level  || '';
+  document.getElementById('sm-status').value  = s.status      || 'active';
+  openModal('scholar-modal');
+}
+
+async function saveScholar() {
+  var id    = document.getElementById('sm-id').value;
+  var lname = document.getElementById('sm-lname').value.trim();
+  var fname = document.getElementById('sm-fname').value.trim();
+  if (!lname || !fname) { showToast('First and last name are required.', 'danger'); return; }
+
+  var payload = {
+    last_name:   lname,
+    first_name:  fname,
+    middle_name: document.getElementById('sm-mname').value.trim()   || null,
+    email:       document.getElementById('sm-email').value.trim()   || null,
+    contact_no:  document.getElementById('sm-contact').value.trim() || null,
+    address:     document.getElementById('sm-address').value.trim() || null,
+    school:      document.getElementById('sm-school').value.trim()  || null,
+    course:      document.getElementById('sm-course').value.trim()  || null,
+    birthdate:   document.getElementById('sm-bdate').value          || null,
+    gender:      document.getElementById('sm-gender').value         || null,
+    barangay:    document.getElementById('sm-barangay').value       || null,
+    year_level:  parseInt(document.getElementById('sm-year').value) || null,
+    status:      document.getElementById('sm-status').value,
+  };
+
+  const { error } = id
+    ? await sb.from('scholars').update(payload).eq('scholar_id', id)
+    : await sb.from('scholars').insert([payload]);
+
+  if (error) { showToast('Error: ' + error.message, 'danger'); return; }
+  showToast(id ? 'Scholar updated successfully.' : 'Scholar added successfully.', 'success');
+  closeModal('scholar-modal');
+  loadScholars();
+}
+
+function openArchiveModal(id, name) {
+  document.getElementById('arch-id').value = id;
+  document.getElementById('arch-name').textContent = name;
+  openModal('archive-modal');
+}
+
+async function archiveScholar() {
+  var id     = document.getElementById('arch-id').value;
+  var reason = document.getElementById('arch-reason').value;
+  const { error } = await sb.from('scholars').update({
+    is_archived:    true,
+    archive_reason: reason,
+    archived_at:    new Date().toISOString(),
+  }).eq('scholar_id', id);
+  if (error) { showToast('Error: ' + error.message, 'danger'); return; }
+  showToast('Scholar archived.', 'success');
+  closeModal('archive-modal');
+  loadScholars();
+}
+
+async function deleteScholar(id, name) {
+  if (!confirm(`Permanently delete ${name}? This cannot be undone.`)) return;
+  const { error } = await sb.from('scholars').delete().eq('scholar_id', id);
+  if (error) { showToast('Error: ' + error.message, 'danger'); return; }
+  showToast('Scholar deleted.', 'success');
+  loadScholars();
+}
+
+loadScholars();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

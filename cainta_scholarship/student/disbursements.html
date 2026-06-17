@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Disbursements | Student | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div>
+    Cainta Scholarship
+  </a>
+  <div class="topbar-right">
+    <span class="topbar-user" id="topbar-user"></span>
+    <button class="btn-logout" onclick="studentLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+  </div>
+</header>
+<nav class="sidebar" id="sidebar"></nav>
+
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text">
+      <h2>My Disbursements</h2>
+      <p>View your scholarship allowance history</p>
+    </div>
+  </div>
+
+  <!-- Summary cards -->
+  <div class="stat-grid" id="disb-stats" style="grid-template-columns:repeat(3,1fr)"></div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-header-title"><i class="bi bi-cash-stack"></i> Allowance History</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>School Year</th>
+            <th>Semester</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Released By</th>
+            <th>Date Released</th>
+          </tr>
+        </thead>
+        <tbody id="disb-tbody">
+          <tr><td colspan="7" class="empty-state"><i class="bi bi-hourglass"></i><br>Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Info box -->
+  <div class="card" style="max-width:520px">
+    <div class="card-body">
+      <p class="section-label" style="margin-top:0"><i class="bi bi-info-circle-fill"></i> About Your Allowance</p>
+      <div style="font-size:13px;color:var(--gray-600);line-height:1.8">
+        <div><i class="bi bi-check-circle-fill" style="color:var(--success)"></i> <strong>Standard Allowance:</strong> ₱2,500.00 per semester</div>
+        <div><i class="bi bi-star-fill" style="color:#f59e0b"></i> <strong>Special Allowance:</strong> ₱5,000.00 per semester</div>
+        <div style="margin-top:.5rem;color:var(--gray-400);font-size:12px">
+          Allowances are released at the Cainta Municipal Hall by the Scholarship Cashier
+          after your application has been approved and a disbursement has been created.
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/student-sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var student = renderStudentShell('Disbursements');
+
+async function loadDisbursements() {
+  const { data: scholar } = await sb.from('scholars')
+    .select('scholar_id')
+    .eq('email', student.email)
+    .eq('is_archived', false)
+    .single();
+
+  if (!scholar) {
+    document.getElementById('disb-stats').innerHTML = '';
+    document.getElementById('disb-tbody').innerHTML =
+      `<tr><td colspan="7" class="empty-state">
+        <i class="bi bi-person-x" style="font-size:32px;display:block;margin-bottom:.5rem"></i>
+        You are not yet registered as a scholar.
+        <br><a href="apply.html" style="color:var(--navy);font-weight:600">Apply for Scholarship →</a>
+       </td></tr>`;
+    return;
+  }
+
+  const { data: disbs } = await sb.from('disbursements')
+    .select('*')
+    .eq('scholar_id', scholar.scholar_id)
+    .order('created_at', { ascending: false });
+
+  var all       = disbs || [];
+  var released  = all.filter(d => d.status === 'released');
+  var pending   = all.filter(d => d.status === 'pending');
+  var totalRecv = released.reduce((s, d) => s + parseFloat(d.amount || 0), 0);
+
+  // Stats
+  document.getElementById('disb-stats').innerHTML = `
+    <div class="stat-card stat-success">
+      <div class="stat-label"><i class="bi bi-cash-stack"></i> Total Received</div>
+      <div class="stat-value">${fmt(totalRecv)}</div>
+      <div class="stat-sub">${released.length} released disbursement(s)</div>
+    </div>
+    <div class="stat-card ${pending.length ? 'stat-warning' : ''}">
+      <div class="stat-label"><i class="bi bi-hourglass-split"></i> Pending Release</div>
+      <div class="stat-value">${fmt(pending.reduce((s,d) => s + parseFloat(d.amount||0), 0))}</div>
+      <div class="stat-sub">${pending.length} pending disbursement(s)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label"><i class="bi bi-receipt"></i> Total Records</div>
+      <div class="stat-value">${all.length}</div>
+      <div class="stat-sub">All semesters</div>
+    </div>`;
+
+  // Table
+  document.getElementById('disb-tbody').innerHTML = all.length
+    ? all.map((d, i) => `
+      <tr>
+        <td class="text-sm text-muted">${i + 1}</td>
+        <td class="fw-600">${d.school_year || '—'}</td>
+        <td>${d.semester || '—'}</td>
+        <td style="font-weight:700;font-size:15px;color:var(--navy)">${fmt(d.amount)}</td>
+        <td>${statusBadge(d.status)}</td>
+        <td class="text-sm text-muted">${d.released_by || '—'}</td>
+        <td class="text-sm text-muted">${d.released_at ? fmtDate(d.released_at) : '—'}</td>
+      </tr>`)
+      .join('')
+    : `<tr><td colspan="7" class="empty-state">
+        <i class="bi bi-cash-coin" style="font-size:32px;display:block;margin-bottom:.5rem"></i>
+        No disbursements yet. Your allowance will appear here once released.
+       </td></tr>`;
+}
+
+loadDisbursements();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

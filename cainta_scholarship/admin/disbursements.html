@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Disbursements | Admin | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html"><div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div><span class="brand-full">Cainta Scholarship</span><span class="brand-short" style="display:none">Cainta</span>
+  </a>
+  <div class="topbar-right">
+    <span class="topbar-user" id="topbar-user"></span>
+    <button class="btn-logout" onclick="staffLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+  </div>
+</header>
+<nav class="sidebar" id="sidebar"></nav>
+
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text"><h2>Disbursements</h2><p>Manage and track scholar allowances</p></div>
+    <div class="page-actions">
+      <button class="btn btn-primary btn-sm" id="btn-add-disb" onclick="openDisbModal()"><i class="bi bi-plus-lg"></i> Add Disbursement</button>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <button class="filter-pill active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-pill" onclick="setFilter('pending',this)">Pending</button>
+    <button class="filter-pill" onclick="setFilter('released',this)">Released</button>
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Scholar</th><th>Barangay</th><th>School Year</th><th>Semester</th><th>Amount</th><th>Status</th><th>Released By</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody id="disb-tbody"><tr><td colspan="10" class="empty-state">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- ADD DISBURSEMENT MODAL -->
+<div class="modal-overlay" id="disb-modal">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-header">
+      <span class="modal-title"><i class="bi bi-cash-stack"></i> Add Disbursement</span>
+      <button class="modal-close" onclick="closeModal('disb-modal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">Scholar *</label><select class="form-select" id="dm-scholar"><option value="">Select scholar</option></select></div>
+      <div class="form-row mb-3">
+        <div class="form-group"><label class="form-label">School Year *</label><input class="form-control" id="dm-sy" value="2025-2026"></div>
+        <div class="form-group"><label class="form-label">Semester *</label><select class="form-select" id="dm-sem"><option value="1st">1st Semester</option><option value="2nd">2nd Semester</option></select></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Amount *</label>
+        <div class="d-flex gap-2 mb-2">
+          <button class="btn btn-outline btn-sm" onclick="document.getElementById('dm-amount').value=2500">₱2,500 Standard</button>
+          <button class="btn btn-outline btn-sm" onclick="document.getElementById('dm-amount').value=5000">₱5,000 Special</button>
+        </div>
+        <input class="form-control" type="number" id="dm-amount" placeholder="Or enter custom amount">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('disb-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveDisbursement()"><i class="bi bi-save-fill"></i> Add Disbursement</button>
+    </div>
+  </div>
+</div>
+
+<!-- RELEASE CONFIRM MODAL -->
+<div class="modal-overlay" id="release-modal">
+  <div class="modal-box" style="max-width:380px">
+    <div class="modal-header" style="background:var(--success)">
+      <span class="modal-title"><i class="bi bi-cash-stack"></i> Release Allowance</span>
+      <button class="modal-close" onclick="closeModal('release-modal')">&times;</button>
+    </div>
+    <div class="modal-body" id="release-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('release-modal')">Cancel</button>
+      <button class="btn btn-success" onclick="confirmRelease()"><i class="bi bi-check-circle-fill"></i> Confirm Release</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var user = renderStaffShell('Disbursements');
+var disbData = [];
+var currentFilter = 'all';
+var pendingReleaseId = null;
+
+// Show/hide Add button based on role
+if (user.role !== 'admin') document.getElementById('btn-add-disb').style.display = 'none';
+
+async function loadDisbursements() {
+  const { data } = await sb.from('disbursements')
+    .select('*, scholars(first_name, last_name, barangay)')
+    .order('created_at', { ascending: false });
+  disbData = data || [];
+  renderDisbursements();
+}
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderDisbursements();
+}
+
+function renderDisbursements() {
+  var filtered = currentFilter === 'all' ? disbData : disbData.filter(d => d.status === currentFilter);
+  document.getElementById('disb-tbody').innerHTML = filtered.length
+    ? filtered.map((d, i) => `
+      <tr>
+        <td class="text-sm text-muted">${i+1}</td>
+        <td><div class="td-name">${d.scholars?.last_name||'—'}, ${d.scholars?.first_name||''}</div></td>
+        <td class="text-sm">${d.scholars?.barangay||'—'}</td>
+        <td class="text-sm">${d.school_year||'—'}</td>
+        <td class="text-sm">${d.semester||'—'}</td>
+        <td style="font-weight:700;color:var(--navy)">${fmt(d.amount)}</td>
+        <td>${statusBadge(d.status)}</td>
+        <td class="text-sm text-muted">${d.released_by||'—'}</td>
+        <td class="text-sm text-muted">${d.released_at ? fmtDate(d.released_at) : '—'}</td>
+        <td>
+          <div class="d-flex gap-2">
+            ${d.status === 'pending' ? `<button class="btn btn-success btn-xs" onclick="openReleaseModal(${d.disbursement_id},'${(d.scholars?.first_name||'')+' '+(d.scholars?.last_name||'')}',${d.amount})"><i class="bi bi-cash"></i> Release</button>` : ''}
+            ${user.role === 'admin' ? `<button class="btn btn-danger btn-xs" onclick="deleteDisb(${d.disbursement_id})"><i class="bi bi-trash-fill"></i></button>` : ''}
+          </div>
+        </td>
+      </tr>`).join('')
+    : `<tr><td colspan="10" class="empty-state"><i class="bi bi-cash-stack" style="font-size:36px;display:block;margin-bottom:.5rem"></i>No disbursements found.</td></tr>`;
+}
+
+async function openDisbModal() {
+  const { data: scholars } = await sb.from('scholars').select('scholar_id, first_name, last_name')
+    .eq('is_archived', false).eq('status', 'active').order('last_name');
+  document.getElementById('dm-scholar').innerHTML = '<option value="">Select scholar</option>' +
+    (scholars||[]).map(s => `<option value="${s.scholar_id}">${s.last_name}, ${s.first_name}</option>`).join('');
+  document.getElementById('dm-amount').value = '';
+  openModal('disb-modal');
+}
+
+async function saveDisbursement() {
+  var scholar_id  = document.getElementById('dm-scholar').value;
+  var school_year = document.getElementById('dm-sy').value.trim();
+  var semester    = document.getElementById('dm-sem').value;
+  var amount      = parseFloat(document.getElementById('dm-amount').value);
+
+  if (!scholar_id || !school_year || !semester || isNaN(amount) || amount <= 0) {
+    showToast('Please fill in all fields with a valid amount.', 'danger'); return;
+  }
+
+  // Prevent duplicate per scholar per period
+  const { data: dup } = await sb.from('disbursements').select('disbursement_id')
+    .eq('scholar_id', scholar_id).eq('school_year', school_year).eq('semester', semester).single();
+  if (dup) { showToast('This scholar already has a disbursement for this period.', 'danger'); return; }
+
+  const { error } = await sb.from('disbursements').insert([{ scholar_id, school_year, semester, amount }]);
+  if (error) { showToast('Error: ' + error.message, 'danger'); return; }
+  showToast('Disbursement added.', 'success');
+  closeModal('disb-modal');
+  loadDisbursements();
+}
+
+function openReleaseModal(id, name, amount) {
+  pendingReleaseId = id;
+  document.getElementById('release-body').innerHTML = `
+    <p style="font-size:13px;margin-bottom:.5rem">Release allowance to:</p>
+    <div style="background:var(--gray-50);border-radius:var(--radius);padding:12px;margin-bottom:.75rem">
+      <div style="font-size:18px;font-weight:700;color:var(--navy)">${fmt(amount)}</div>
+      <div style="font-size:13px;font-weight:600;margin-top:2px">${name}</div>
+    </div>
+    <p style="font-size:12px;color:var(--gray-500)">This will be recorded with your name and current timestamp.</p>`;
+  openModal('release-modal');
+}
+
+async function confirmRelease() {
+  if (!pendingReleaseId) return;
+  const { error } = await sb.from('disbursements').update({
+    status:      'released',
+    released_by: user.full_name,
+    released_at: new Date().toISOString(),
+  }).eq('disbursement_id', pendingReleaseId);
+  if (error) { showToast('Error: ' + error.message, 'danger'); return; }
+  pendingReleaseId = null;
+  showToast('Allowance released successfully.', 'success');
+  closeModal('release-modal');
+  loadDisbursements();
+}
+
+async function deleteDisb(id) {
+  if (!confirm('Delete this disbursement record?')) return;
+  await sb.from('disbursements').delete().eq('disbursement_id', id);
+  showToast('Deleted.', 'success');
+  loadDisbursements();
+}
+
+loadDisbursements();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

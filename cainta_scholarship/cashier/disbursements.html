@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Disbursements | Cashier | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html"><div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div><span class="brand-full">Cainta Scholarship</span><span class="brand-short" style="display:none">Cainta</span>
+  </a>
+  <div class="topbar-right"><span class="topbar-user" id="topbar-user"></span><button class="btn-logout" onclick="staffLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button></div>
+</header>
+<nav class="sidebar" id="sidebar"></nav>
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text"><h2>Disbursements</h2><p>View and release pending scholar allowances</p></div>
+  </div>
+  <div class="filter-bar">
+    <button class="filter-pill active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-pill" onclick="setFilter('pending',this)">Pending</button>
+    <button class="filter-pill" onclick="setFilter('released',this)">Released</button>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Scholar</th><th>Barangay</th><th>School Year</th><th>Semester</th><th>Amount</th><th>Status</th><th>Released By</th><th>Date</th><th>Action</th></tr></thead>
+        <tbody id="disb-tbody"><tr><td colspan="10" class="empty-state">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<!-- RELEASE MODAL -->
+<div class="modal-overlay" id="release-modal">
+  <div class="modal-box" style="max-width:380px">
+    <div class="modal-header" style="background:var(--success)"><span class="modal-title"><i class="bi bi-cash-stack"></i> Release Allowance</span><button class="modal-close" onclick="closeModal('release-modal')">&times;</button></div>
+    <div class="modal-body" id="release-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('release-modal')">Cancel</button>
+      <button class="btn btn-success" onclick="confirmRelease()"><i class="bi bi-check-circle-fill"></i> Confirm Release</button>
+    </div>
+  </div>
+</div>
+<script src="../js/sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var user = renderStaffShell('Disbursements');
+var disbData = []; let currentFilter = 'all'; let pendingReleaseId = null;
+
+async function loadDisb() {
+  const { data } = await sb.from('disbursements').select('*, scholars(first_name,last_name,barangay)').order('created_at',{ascending:false});
+  disbData = data||[]; renderDisb();
+}
+function setFilter(f,el) { currentFilter=f; document.querySelectorAll('.filter-pill').forEach(p=>p.classList.remove('active')); el.classList.add('active'); renderDisb(); }
+function renderDisb() {
+  var filtered = currentFilter==='all' ? disbData : disbData.filter(d=>d.status===currentFilter);
+  document.getElementById('disb-tbody').innerHTML = filtered.length
+    ? filtered.map((d,i)=>`<tr>
+        <td class="text-sm text-muted">${i+1}</td>
+        <td class="td-name">${d.scholars?.last_name||'—'}, ${d.scholars?.first_name||''}</td>
+        <td class="text-sm">${d.scholars?.barangay||'—'}</td>
+        <td class="text-sm">${d.school_year||'—'}</td>
+        <td class="text-sm">${d.semester||'—'}</td>
+        <td class="fw-700" style="color:var(--navy)">${fmt(d.amount)}</td>
+        <td>${statusBadge(d.status)}</td>
+        <td class="text-sm text-muted">${d.released_by||'—'}</td>
+        <td class="text-sm text-muted">${d.released_at?fmtDate(d.released_at):'—'}</td>
+        <td>${d.status==='pending'?`<button class="btn btn-success btn-xs" onclick="openRelease(${d.disbursement_id},'${(d.scholars?.first_name||'')+' '+(d.scholars?.last_name||'')}',${d.amount})"><i class="bi bi-cash"></i> Release</button>`:'—'}</td>
+      </tr>`).join('')
+    : `<tr><td colspan="10" class="empty-state"><i class="bi bi-cash-stack" style="font-size:32px;display:block;margin-bottom:.5rem"></i>No disbursements found.</td></tr>`;
+}
+function openRelease(id,name,amount) {
+  pendingReleaseId=id;
+  document.getElementById('release-body').innerHTML=`<div style="text-align:center;padding:.75rem 0"><div style="font-size:30px;font-weight:800;color:var(--success)">${fmt(amount)}</div><div class="fw-700" style="font-size:14px;margin-top:4px">${name}</div></div><p class="text-sm text-muted" style="margin-top:.5rem"><i class="bi bi-info-circle"></i> Recorded under: <strong>${user.full_name}</strong></p>`;
+  openModal('release-modal');
+}
+async function confirmRelease() {
+  if (!pendingReleaseId) return;
+  await sb.from('disbursements').update({ status:'released', released_by:user.full_name, released_at:new Date().toISOString() }).eq('disbursement_id',pendingReleaseId);
+  pendingReleaseId=null; showToast('Allowance released!','success'); closeModal('release-modal'); loadDisb();
+}
+loadDisb();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

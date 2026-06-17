@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apply | Student | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html"><div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div><span class="brand-full">Cainta Scholarship</span><span class="brand-short" style="display:none">Cainta</span>
+  </a>
+  <div class="topbar-right">
+    <span class="topbar-user" id="topbar-user"></span>
+    <button class="btn-logout" onclick="studentLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+  </div>
+</header>
+<nav class="sidebar" id="sidebar"></nav>
+
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text">
+      <h2 id="apply-title">Apply for Scholarship</h2>
+      <p id="apply-sub">Fill out the application form and upload your documents</p>
+    </div>
+  </div>
+
+  <div id="apply-alert" class="alert" style="display:none"></div>
+
+  <!-- ── RESUBMIT MODE (shown when status=incomplete) ── -->
+  <div id="resubmit-mode" style="display:none">
+    <div class="alert alert-warning">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <div>
+        <strong>Your application is Incomplete.</strong> Please re-upload the specific documents listed below.
+        Your personal information, family details, and school information are already saved — you don't need to fill them again.
+        <div id="officer-remarks" style="margin-top:5px;font-style:italic"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-header-title"><i class="bi bi-file-earmark-arrow-up"></i> Re-submit Documents</span></div>
+      <div class="card-body" id="resubmit-docs-area"></div>
+      <div style="padding:0 1.25rem 1.25rem">
+        <button class="btn btn-primary" onclick="submitResubmit()"><i class="bi bi-send-fill"></i> Submit Documents</button>
+        <a href="status.html" class="btn btn-outline" style="margin-left:.5rem"><i class="bi bi-arrow-left"></i> Back to Status</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FULL APPLICATION FORM ── -->
+  <div id="full-apply-mode" style="display:none">
+
+    <!-- Academic info -->
+    <div class="card mb-0" style="margin-bottom:1rem">
+      <div class="card-header"><span class="card-header-title"><i class="bi bi-building"></i> Academic Information</span></div>
+      <div class="card-body">
+        <div class="form-row mb-3">
+          <div class="form-group"><label class="form-label">School / University *</label><input class="form-control" id="a-school" placeholder="e.g. STI College Ortigas-Cainta"></div>
+          <div class="form-group"><label class="form-label">Course *</label><input class="form-control" id="a-course" placeholder="e.g. BSIT"></div>
+        </div>
+        <div class="form-row mb-3">
+          <div class="form-group">
+            <label class="form-label">Year Level *</label>
+            <select class="form-select" id="a-year"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+          </div>
+          <div class="form-group"><label class="form-label">GWA <span class="text-muted text-sm">(previous semester)</span></label><input class="form-control" type="number" id="a-gwa" step="0.01" min="1" max="5" placeholder="e.g. 1.75"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">School Year *</label><input class="form-control" id="a-sy" placeholder="e.g. 2025-2026"></div>
+          <div class="form-group">
+            <label class="form-label">Semester *</label>
+            <select class="form-select" id="a-sem"><option value="">Select semester</option><option value="1st">1st Semester</option><option value="2nd">2nd Semester</option></select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Family info -->
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-header"><span class="card-header-title"><i class="bi bi-people-fill"></i> Family Information</span></div>
+      <div class="card-body">
+        <div class="form-row mb-3">
+          <div class="form-group"><label class="form-label">Father's Full Name</label><input class="form-control" id="a-father" placeholder="Juan Dela Cruz Sr."></div>
+          <div class="form-group"><label class="form-label">Father's Occupation</label><input class="form-control" id="a-father-occ" placeholder="e.g. Driver"></div>
+        </div>
+        <div class="form-row mb-3">
+          <div class="form-group"><label class="form-label">Mother's Full Name</label><input class="form-control" id="a-mother" placeholder="Maria Santos Dela Cruz"></div>
+          <div class="form-group"><label class="form-label">Mother's Occupation</label><input class="form-control" id="a-mother-occ" placeholder="e.g. Housewife"></div>
+        </div>
+        <div class="form-group" style="max-width:280px">
+          <label class="form-label">Estimated Monthly Family Income</label>
+          <input class="form-control" type="number" id="a-income" placeholder="e.g. 15000">
+        </div>
+      </div>
+    </div>
+
+    <!-- Documents -->
+    <div class="card">
+      <div class="card-header"><span class="card-header-title"><i class="bi bi-file-earmark-arrow-up"></i> Required Documents</span></div>
+      <div class="card-body">
+        <div class="alert alert-info mb-3">
+          <i class="bi bi-info-circle-fill"></i>
+          <div>
+            Upload JPG, PNG, WEBP, or PDF — max 5 MB each.
+            Documents will be <strong>automatically validated</strong> using AI.
+            A warning does not block submission — the officer will do final verification.
+          </div>
+        </div>
+        <div id="doc-upload-area"></div>
+        <button class="btn btn-primary" style="margin-top:1rem" onclick="submitApplication()">
+          <i class="bi bi-send-fill"></i> Submit Application
+        </button>
+      </div>
+    </div>
+
+  </div><!-- /full-apply-mode -->
+</main>
+
+<script src="../js/student-sidebar.js"></script>
+<script src="../js/doc-validator.js"></script>
+<script src="../js/chatbot.js"></script>
+<script>
+var student = renderStudentShell('Apply');
+var resubmitAppId  = null;
+var resubmitDocTypes = [];
+
+var DOC_TYPES = [
+  { id: 'grade_slip',         label: 'Grade Slip / Transcript of Records', hint: 'Latest official grade slip or TOR from your school' },
+  { id: 'enrollment_receipt', label: 'Enrollment Receipt',                  hint: 'Official payment/assessment receipt from your school cashier' },
+  { id: 'enrollment_form',    label: 'Enrollment Form (COR)',                hint: 'Certificate of Registration or official enrollment form' },
+];
+
+async function initApplyPage() {
+  const { data: scholar } = await sb.from('scholars').select('*').eq('email', student.email).eq('is_archived', false).single();
+  const { data: apps } = scholar
+    ? await sb.from('applications').select('*').eq('scholar_id', scholar.scholar_id).order('submitted_at', {ascending:false}).limit(1)
+    : { data: [] };
+  var latest = apps?.[0];
+
+  // INCOMPLETE with specific docs to resubmit
+  if (latest?.status === "incomplete") {
+    resubmitAppId    = latest.application_id;
+    resubmitDocTypes = (latest.resubmit_docs||'').split(',').filter(Boolean);
+
+    document.getElementById('apply-title').textContent = 'Re-submit Documents';
+    document.getElementById('apply-sub').textContent   = 'Upload only the required documents below';
+    document.getElementById('resubmit-mode').style.display  = 'block';
+    document.getElementById('full-apply-mode').style.display = 'none';
+
+    if (latest.remarks) {
+      document.getElementById('officer-remarks').textContent = 'Officer note: ' + latest.remarks;
+    }
+
+    var docLabels = { grade_slip:'Grade Slip / Transcript', enrollment_receipt:'Enrollment Receipt', enrollment_form:'Enrollment Form (COR)' };
+    var hints     = { grade_slip:'Latest grade slip', enrollment_receipt:'Official payment receipt', enrollment_form:'Certificate of Registration' };
+    document.getElementById('resubmit-docs-area').innerHTML =
+      resubmitDocTypes.map(dt => DocValidator.buildUploadBox(dt, docLabels[dt]||dt, hints[dt]||'')).join('');
+    return;
+  }
+
+  // Active application — no need to apply again
+  if (latest && !['rejected'].includes(latest.status)) {
+    showApplyAlert(`You already have an active application with status: <strong>${latest.status.replace('_',' ')}</strong>. <a href="status.html" style="color:inherit;font-weight:700">View Status →</a>`, 'info');
+    return;
+  }
+
+  // Show full application form
+  document.getElementById('full-apply-mode').style.display = 'block';
+  if (scholar) {
+    document.getElementById('a-school').value = scholar.school || '';
+    document.getElementById('a-course').value = scholar.course || '';
+    document.getElementById('a-year').value   = scholar.year_level || '';
+  }
+  document.getElementById('doc-upload-area').innerHTML =
+    DOC_TYPES.map(d => DocValidator.buildUploadBox(d.id, d.label, d.hint)).join('');
+}
+
+async function submitApplication() {
+  var school  = document.getElementById('a-school').value.trim();
+  var course  = document.getElementById('a-course').value.trim();
+  var year    = document.getElementById('a-year').value;
+  var sy      = document.getElementById('a-sy').value.trim();
+  var sem     = document.getElementById('a-sem').value;
+
+  if (!school||!course||!year||!sy||!sem) {
+    showApplyAlert('Please fill in all required academic fields.','danger'); return;
+  }
+  for (const d of DOC_TYPES) {
+    if (!DocValidator.getFile(d.id)) {
+      showApplyAlert('Please upload all 3 required documents.','danger'); return;
+    }
+  }
+
+  try {
+    // Upsert scholar record
+    var scholar;
+    const { data: existing } = await sb.from('scholars').select('*').eq('email', student.email).eq('is_archived', false).single();
+    if (existing) {
+      await sb.from('scholars').update({ school, course, year_level: parseInt(year) }).eq('scholar_id', existing.scholar_id);
+      scholar = { ...existing, school, course, year_level: parseInt(year) };
+    } else {
+      const { data: newSc } = await sb.from('scholars').insert([{
+        first_name:  student.first_name,
+        last_name:   student.last_name,
+        middle_name: student.middle_name || null,
+        email:       student.email,
+        contact_no:  student.contact_no  || null,
+        address:     student.address     || null,
+        barangay:    student.barangay    || null,
+        birthdate:   student.birthdate   || null,
+        gender:      student.gender      || null,
+        school, course, year_level: parseInt(year), status: 'pending',
+      }]).select().single();
+      scholar = newSc;
+    }
+
+    // Insert application
+    const { data: appData } = await sb.from('applications').insert([{
+      scholar_id:        scholar.scholar_id,
+      school_year:       sy,
+      semester:          sem,
+      gwa:               parseFloat(document.getElementById('a-gwa').value) || null,
+      monthly_income:    parseFloat(document.getElementById('a-income').value) || null,
+      father_name:       document.getElementById('a-father').value.trim()     || null,
+      father_occupation: document.getElementById('a-father-occ').value.trim() || null,
+      mother_name:       document.getElementById('a-mother').value.trim()     || null,
+      mother_occupation: document.getElementById('a-mother-occ').value.trim() || null,
+      application_type:  'new',
+      status:            'pending',
+    }]).select().single();
+
+    // Insert document records
+    for (const d of DOC_TYPES) {
+      var file = DocValidator.getFile(d.id);
+      if (file) {
+        await sb.from('documents').insert([{
+          application_id:    appData.application_id,
+          document_type:     d.id,
+          file_path:         file.name,
+          validation_status: DocValidator.getStatus(d.id),
+          validation_notes:  DocValidator.getNotes(d.id),
+        }]);
+      }
+    }
+
+    showApplyAlert('Application submitted successfully! We will review your application soon.', 'success');
+    document.getElementById('full-apply-mode').style.display = 'none';
+    setTimeout(() => window.location.href = 'status.html', 2500);
+  } catch(e) { showApplyAlert('Error submitting application: ' + e.message, 'danger'); }
+}
+
+async function submitResubmit() {
+  if (!resubmitAppId || !resubmitDocTypes.length) return;
+  var uploaded = 0;
+  for (const dt of resubmitDocTypes) {
+    var file = DocValidator.getFile(dt);
+    if (file) {
+      await sb.from('documents').delete().eq('application_id', resubmitAppId).eq('document_type', dt);
+      await sb.from('documents').insert([{
+        application_id:    resubmitAppId,
+        document_type:     dt,
+        file_path:         file.name,
+        validation_status: DocValidator.getStatus(dt),
+        validation_notes:  DocValidator.getNotes(dt),
+      }]);
+      uploaded++;
+    }
+  }
+  if (!uploaded) { showApplyAlert('Please upload at least one document.','danger'); return; }
+
+  await sb.from('applications').update({
+    status:            'pending',
+    requires_resubmit: false,
+    resubmit_docs:     null,
+    application_type:  'resubmit',
+    submitted_at:      new Date().toISOString(),
+  }).eq('application_id', resubmitAppId);
+
+  showApplyAlert('Documents re-submitted! Your application is under review again.', 'success');
+  setTimeout(() => window.location.href = 'status.html', 2500);
+}
+
+function showApplyAlert(msg, type) {
+  var el = document.getElementById('apply-alert');
+  el.className = 'alert alert-' + type;
+  el.innerHTML = `<i class="bi bi-${type==='success'?'check-circle-fill':type==='info'?'info-circle-fill':'exclamation-triangle-fill'}"></i> <div>${msg}</div>`;
+  el.style.display = 'flex';
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+initApplyPage();
+</script>
+<script src="../js/mobile-nav.js"></script>
+</body>
+</html>

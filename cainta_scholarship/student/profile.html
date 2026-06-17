@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile | Student | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div>
+    <span class="brand-full">Cainta Scholarship</span>
+    <span class="brand-short" style="display:none">Cainta</span>
+  </a>
+  <div class="topbar-right">
+    <span class="topbar-user" id="topbar-user"></span>
+    <button class="btn-logout" onclick="studentLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+  </div>
+</header>
+<nav class="sidebar" id="sidebar"></nav>
+
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text"><h2>My Profile</h2><p>View and update your personal information</p></div>
+  </div>
+
+  <div id="profile-alert" class="alert" style="display:none"></div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;max-width:800px">
+
+    <!-- Personal Info -->
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-header"><span class="card-header-title"><i class="bi bi-person-fill"></i> Personal Information</span></div>
+      <div class="card-body">
+        <div class="form-row mb-3">
+          <div class="form-group"><label class="form-label">Last Name</label><input class="form-control" id="p-lname"></div>
+          <div class="form-group"><label class="form-label">First Name</label><input class="form-control" id="p-fname"></div>
+        </div>
+        <div class="form-row mb-3">
+          <div class="form-group"><label class="form-label">Middle Name</label><input class="form-control" id="p-mname"></div>
+          <div class="form-group"><label class="form-label">Birthdate</label><input class="form-control" type="date" id="p-bdate"></div>
+        </div>
+        <div class="form-row mb-3">
+          <div class="form-group">
+            <label class="form-label">Gender</label>
+            <select class="form-select" id="p-gender">
+              <option value="">Select</option>
+              <option>Male</option><option>Female</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Contact Number</label><input class="form-control" id="p-contact" maxlength="11"></div>
+        </div>
+        <div class="form-row mb-3">
+          <div class="form-group">
+            <label class="form-label">Barangay</label>
+            <select class="form-select" id="p-barangay">
+              <option value="">Select</option>
+              <option>Brgy. San Andres</option><option>Brgy. San Isidro</option><option>Brgy. San Juan</option>
+              <option>Brgy. San Roque</option><option>Brgy. Santa Rosa</option><option>Brgy. Santo Domingo</option><option>Brgy. Santo Niño</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Home Address</label><input class="form-control" id="p-address"></div>
+        </div>
+        <div class="form-group mb-3">
+          <label class="form-label">Email Address <span class="text-muted text-sm">(cannot change)</span></label>
+          <input class="form-control" id="p-email" disabled style="background:var(--gray-50);color:var(--gray-500)">
+        </div>
+        <button class="btn btn-primary" onclick="saveProfile()"><i class="bi bi-save-fill"></i> Save Changes</button>
+      </div>
+    </div>
+
+    <!-- Change Password -->
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-header"><span class="card-header-title"><i class="bi bi-shield-lock-fill"></i> Change Password</span></div>
+      <div class="card-body">
+        <div class="form-row mb-3">
+          <div class="form-group">
+            <label class="form-label">Current Password *</label>
+            <div class="input-group">
+              <input type="password" class="form-control" id="p-current" placeholder="Enter current password">
+              <button class="eye-btn" onclick="togglePw('p-current',this)"><i class="bi bi-eye"></i></button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">New Password * <span class="text-muted text-sm">(min. 6 chars)</span></label>
+            <div class="input-group">
+              <input type="password" class="form-control" id="p-new" placeholder="New password">
+              <button class="eye-btn" onclick="togglePw('p-new',this)"><i class="bi bi-eye"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="form-group mb-3" style="max-width:280px">
+          <label class="form-label">Confirm New Password *</label>
+          <div class="input-group">
+            <input type="password" class="form-control" id="p-confirm" placeholder="Re-enter new password">
+            <button class="eye-btn" onclick="togglePw('p-confirm',this)"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <button class="btn btn-warning" onclick="changePassword()"><i class="bi bi-key-fill"></i> Change Password</button>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script src="../js/student-sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script src="../js/mobile-nav.js"></script>
+<script>
+var student = renderStudentShell('Profile');
+
+// Pre-fill form with stored student data
+document.getElementById('p-lname').value    = student.last_name   || '';
+document.getElementById('p-fname').value    = student.first_name  || '';
+document.getElementById('p-mname').value    = student.middle_name || '';
+document.getElementById('p-bdate').value    = student.birthdate   || '';
+document.getElementById('p-gender').value   = student.gender      || '';
+document.getElementById('p-contact').value  = student.contact_no  || '';
+document.getElementById('p-barangay').value = student.barangay    || '';
+document.getElementById('p-address').value  = student.address     || '';
+document.getElementById('p-email').value    = student.email       || '';
+
+async function saveProfile() {
+  var payload = {
+    last_name:   document.getElementById('p-lname').value.trim(),
+    first_name:  document.getElementById('p-fname').value.trim(),
+    middle_name: document.getElementById('p-mname').value.trim() || null,
+    birthdate:   document.getElementById('p-bdate').value    || null,
+    gender:      document.getElementById('p-gender').value   || null,
+    contact_no:  document.getElementById('p-contact').value.trim() || null,
+    barangay:    document.getElementById('p-barangay').value || null,
+    address:     document.getElementById('p-address').value.trim() || null,
+  };
+  if (!payload.first_name || !payload.last_name) { showAlert('Name fields are required.', 'danger'); return; }
+
+  const { error } = await sb.from('students').update(payload).eq('student_id', student.student_id);
+  if (error) { showAlert('Error: ' + error.message, 'danger'); return; }
+
+  // Update session storage
+  var updated = { ...student, ...payload };
+  sessionStorage.setItem('student_user', JSON.stringify(updated));
+  showAlert('Profile updated successfully.', 'success');
+}
+
+async function changePassword() {
+  var current = document.getElementById('p-current').value;
+  var newPass = document.getElementById('p-new').value;
+  var confirm = document.getElementById('p-confirm').value;
+
+  if (!current || !newPass || !confirm) { showAlert('Please fill in all password fields.', 'danger'); return; }
+  if (newPass !== confirm) { showAlert('New passwords do not match.', 'danger'); return; }
+  if (newPass.length < 6) { showAlert('New password must be at least 6 characters.', 'danger'); return; }
+
+  var currentHash = await hashPassword(current);
+  if (currentHash !== student.password_hash) { showAlert('Current password is incorrect.', 'danger'); return; }
+
+  var newHash = await hashPassword(newPass);
+  const { error } = await sb.from('students').update({ password_hash: newHash }).eq('student_id', student.student_id);
+  if (error) { showAlert('Error: ' + error.message, 'danger'); return; }
+
+  var updated = { ...student, password_hash: newHash };
+  sessionStorage.setItem('student_user', JSON.stringify(updated));
+  document.getElementById('p-current').value = '';
+  document.getElementById('p-new').value     = '';
+  document.getElementById('p-confirm').value = '';
+  showAlert('Password changed successfully.', 'success');
+}
+
+function showAlert(msg, type) {
+  var el = document.getElementById('profile-alert');
+  el.className = 'alert alert-' + type;
+  el.innerHTML = `<i class="bi bi-${type==='success'?'check-circle-fill':'exclamation-triangle-fill'}"></i> ${msg}`;
+  el.style.display = 'flex';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => el.style.display = 'none', 4000);
+}
+
+function togglePw(id, btn) {
+  var inp = document.getElementById(id);
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  btn.querySelector('i').className = inp.type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
+}
+</script>
+</body>
+</html>

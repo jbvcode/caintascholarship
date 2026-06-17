@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile | Cainta Scholarship</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/mobile.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <div class="topbar-brand-icon"><i class="bi bi-mortarboard-fill"></i></div>
+    <span class="brand-full">Cainta Scholarship</span>
+    <span class="brand-short" style="display:none">Cainta</span>
+  </a>
+  <div class="topbar-right">
+    <span class="topbar-user" id="topbar-user"></span>
+    <button class="btn-logout" onclick="staffLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+  </div>
+</header>
+<nav class="sidebar" id="sidebar"></nav>
+
+<main class="main-content">
+  <div class="page-header">
+    <div class="page-header-text"><h2>My Profile</h2><p>Update your account information and password</p></div>
+  </div>
+
+  <div style="max-width:560px">
+    <div id="profile-alert" class="alert" style="display:none"></div>
+
+    <!-- Profile Info -->
+    <div class="card mb-0" style="margin-bottom:1rem">
+      <div class="card-header"><span class="card-header-title"><i class="bi bi-person-fill"></i> Account Information</span></div>
+      <div class="card-body">
+        <div class="form-group mb-3">
+          <label class="form-label">Full Name *</label>
+          <input class="form-control" id="p-name" placeholder="Your full name">
+        </div>
+        <div class="form-row mb-3">
+          <div class="form-group">
+            <label class="form-label">Username</label>
+            <input class="form-control" id="p-username" placeholder="Username" disabled style="background:var(--gray-50);color:var(--gray-400)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Role</label>
+            <input class="form-control" id="p-role" disabled style="background:var(--gray-50);color:var(--gray-400);text-transform:capitalize">
+          </div>
+        </div>
+        <div class="form-group mb-3">
+          <label class="form-label">Email Address</label>
+          <input class="form-control" type="email" id="p-email" placeholder="your@email.com">
+        </div>
+        <button class="btn btn-primary" onclick="saveProfile()"><i class="bi bi-save-fill"></i> Save Changes</button>
+      </div>
+    </div>
+
+    <!-- Change Password -->
+    <div class="card">
+      <div class="card-header"><span class="card-header-title"><i class="bi bi-shield-lock-fill"></i> Change Password</span></div>
+      <div class="card-body">
+        <div class="form-group mb-3">
+          <label class="form-label">Current Password *</label>
+          <div class="input-group">
+            <input type="password" class="form-control" id="p-current-pass" placeholder="Enter current password">
+            <button class="eye-btn" onclick="togglePw('p-current-pass',this)"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <div class="form-group mb-3">
+          <label class="form-label">New Password * <span class="text-muted text-sm">(min. 6 characters)</span></label>
+          <div class="input-group">
+            <input type="password" class="form-control" id="p-new-pass" placeholder="Enter new password">
+            <button class="eye-btn" onclick="togglePw('p-new-pass',this)"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <div class="form-group mb-3">
+          <label class="form-label">Confirm New Password *</label>
+          <div class="input-group">
+            <input type="password" class="form-control" id="p-confirm-pass" placeholder="Re-enter new password">
+            <button class="eye-btn" onclick="togglePw('p-confirm-pass',this)"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <button class="btn btn-warning" onclick="changePassword()"><i class="bi bi-key-fill"></i> Change Password</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/sidebar.js"></script>
+<script src="../js/chatbot.js"></script>
+<script src="../js/mobile-nav.js"></script>
+<script>
+var user = renderStaffShell('');
+
+// Pre-fill form
+document.getElementById('p-name').value     = user.full_name || '';
+document.getElementById('p-username').value = user.username  || '';
+document.getElementById('p-role').value     = user.role      || '';
+document.getElementById('p-email').value    = user.email     || '';
+
+async function saveProfile() {
+  var name  = document.getElementById('p-name').value.trim();
+  var email = document.getElementById('p-email').value.trim();
+  if (!name) { showAlert('Full name is required.', 'danger'); return; }
+
+  const { error } = await sb.from('users').update({ full_name: name, email: email || null }).eq('user_id', user.user_id);
+  if (error) { showAlert('Error: ' + error.message, 'danger'); return; }
+
+  // Update session
+  var updated = { ...user, full_name: name, email };
+  sessionStorage.setItem('staff_user', JSON.stringify(updated));
+  setTopbarUser(name, user.role);
+  showAlert('Profile updated successfully.', 'success');
+}
+
+async function changePassword() {
+  var current  = document.getElementById('p-current-pass').value;
+  var newPass  = document.getElementById('p-new-pass').value;
+  var confirm  = document.getElementById('p-confirm-pass').value;
+
+  if (!current || !newPass || !confirm) { showAlert('Please fill in all password fields.', 'danger'); return; }
+  if (newPass !== confirm) { showAlert('New passwords do not match.', 'danger'); return; }
+  if (newPass.length < 6)  { showAlert('New password must be at least 6 characters.', 'danger'); return; }
+
+  var currentHash = await hashPassword(current);
+  if (currentHash !== user.password_hash) { showAlert('Current password is incorrect.', 'danger'); return; }
+
+  var newHash = await hashPassword(newPass);
+  const { error } = await sb.from('users').update({ password_hash: newHash }).eq('user_id', user.user_id);
+  if (error) { showAlert('Error: ' + error.message, 'danger'); return; }
+
+  // Update session with new hash
+  var updated = { ...user, password_hash: newHash };
+  sessionStorage.setItem('staff_user', JSON.stringify(updated));
+  document.getElementById('p-current-pass').value = '';
+  document.getElementById('p-new-pass').value     = '';
+  document.getElementById('p-confirm-pass').value = '';
+  showAlert('Password changed successfully.', 'success');
+}
+
+function showAlert(msg, type) {
+  var el = document.getElementById('profile-alert');
+  el.className = 'alert alert-' + type;
+  el.innerHTML = `<i class="bi bi-${type==='success'?'check-circle-fill':'exclamation-triangle-fill'}"></i> ${msg}`;
+  el.style.display = 'flex';
+  setTimeout(() => el.style.display = 'none', 4000);
+}
+
+function togglePw(id, btn) {
+  var inp = document.getElementById(id);
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  btn.querySelector('i').className = inp.type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
+}
+</script>
+</body>
+</html>
